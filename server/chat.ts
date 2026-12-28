@@ -17,7 +17,7 @@ function rateLimited(ip: string, now = Date.now()): boolean {
 }
 
 type Slot = { date: string; packageId: string; status: string };
-type Input = { turns: Turn[]; admin: boolean; unavailable: string[]; schedule: Slot[] };
+type Input = { turns: Turn[]; admin: boolean; guide: boolean; unavailable: string[]; schedule: Slot[] };
 
 // The browser supplies demo availability, so every value is checked before use.
 function parseInput(raw: string): Input | null {
@@ -35,6 +35,7 @@ function parseInput(raw: string): Input | null {
     return {
       turns,
       admin: mode === 'admin',
+      guide: mode === 'guide',
       unavailable: Array.isArray(unavailable) ? unavailable.filter(validDate).slice(0, 400) : [],
       schedule: Array.isArray(schedule)
         ? schedule
@@ -55,7 +56,18 @@ export function redact(text: string): string {
     .replace(/\+?\d[\d ()]{6,}\d/g, '[number removed]');
 }
 
+const GUIDE = [
+  'You are Amir, the friendly puffer fish assistant of Slotrr, an event scheduling website.',
+  'Today clients can: see open dates, choose a package, send a booking request, and ask you about dates.',
+  'Today the organizer can: log in with password and PIN, block dates, approve or decline requests, and copy a reply.',
+  'Coming soon, not available yet: organizer sign-up, choosing an organizer, client accounts, reminders.',
+  'On this page you cannot see calendars. For dates, send the client to "Book a date".',
+  'Do not invent features, prices or policies. Do not ask for personal details. Reply briefly, in plain text, in the user\'s language.',
+  'Answer as JSON: {"reply": string, "date": ""}.',
+].join('\n');
+
 function systemPrompt(input: Input, today: string): string {
+  if (input.guide) return GUIDE;
   const facts = [
     `Today is ${today} (${BUSINESS.timeZone}).`,
     `Bookings are one event per day, from today up to ${addDays(today, MONTHS_AHEAD * 30)}.`,
@@ -100,7 +112,7 @@ export function fallbackReply(text: string, today = todayISO(), unavailable: str
 async function askGemini(input: Input, key: string, today: string) {
   // The greeting is ours, not the model's: start the history at the first user turn.
   const turns = input.turns.slice(input.turns.findIndex((t) => t.role === 'user'));
-  const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -148,7 +160,7 @@ export async function handleChat(method: string, raw: string, ip: string, author
   const input = raw.length <= 30_000 ? parseInput(raw) : null;
   if (!input) return { status: 400, body: { error: 'Invalid message' } };
 
-  if (process.env.VITE_SUPABASE_URL) {
+  if (process.env.VITE_SUPABASE_URL && !input.guide) {
     try {
       // The host assistant needs a signed-in, PIN-unlocked host.
       if (input.admin && (!authorization || (await rpc('pin_status', authorization)) !== 'unlocked'))
@@ -169,6 +181,10 @@ export async function handleChat(method: string, raw: string, ip: string, author
     } catch (error) {
       console.error('Gemini call failed:', (error as Error).message);
     }
+  }
+  if (input.guide) {
+    const reply = 'My AI is offline right now. To check dates, choose "Book a date" on the client page.';
+    return { status: 200, body: { reply, date: '', ai: false } };
   }
   if (input.admin) {
     const count = (status: string) => input.schedule.filter((s) => s.status === status).length;

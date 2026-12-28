@@ -51,3 +51,11 @@ test('host assistant is refused without an unlocked host', async () => {
     delete process.env.VITE_SUPABASE_URL;
   }
 });
+
+test('landing guide answers without the database or a key', async () => {
+  delete process.env.GEMINI_API_KEY;
+  const body = JSON.stringify({ mode: 'guide', messages: [{ role: 'user', text: 'hi' }] });
+  const result = await handleChat('POST', body, 'h');
+  assert.equal(result.status, 200);
+  assert.match(String(result.body.reply), /Book a date/);
+});

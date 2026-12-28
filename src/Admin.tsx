@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PACKAGES, prettyDate, statusOf, todayISO, type Booking, type RequestStatus } from '../shared/schedule';
 import Calendar from './Calendar';
 import ChatBot from './ChatBot';
-import { resetDemo, setStatus, toggleBlocked, unavailableOf, useData } from './store';
+import { useAdminData } from './store';
 
 const FILTERS: RequestStatus[] = ['pending', 'confirmed', 'declined'];
 const packageName = (id: string) => PACKAGES.find((p) => p.id === id)?.name ?? id;
@@ -14,23 +14,21 @@ function replyText(b: Booking) {
 }
 
 export default function Admin() {
-  const data = useData();
+  const { data, loading, problem, refresh, setStatus, toggleBlocked } = useAdminData();
   const today = todayISO();
   const [filter, setFilter] = useState<RequestStatus>('pending');
   const [date, setDate] = useState('');
   const [message, setMessage] = useState('');
 
-  const unavailable = unavailableOf(data);
+  const unavailable = [...data.blocked, ...data.bookings.filter((b) => b.status === 'confirmed').map((b) => b.date)];
   const upcoming = data.bookings.filter((b) => b.date >= today);
   const of = (s: RequestStatus) => upcoming.filter((b) => b.status === s).sort((a, b) => a.date.localeCompare(b.date));
   const onDate = data.bookings.filter((b) => b.date === date && b.status !== 'declined');
   const booked = onDate.some((b) => b.status === 'confirmed');
 
-  function act(b: Booking, status: RequestStatus) {
+  async function act(b: Booking, status: RequestStatus) {
     if (status === 'declined' && b.status === 'confirmed' && !window.confirm(`Cancel the booking on ${prettyDate(b.date)}?`)) return;
-    setMessage(setStatus(b.id, status)
-      ? `${b.name}: ${status}. The client is not notified automatically.`
-      : 'That date is already taken. Decline this request or free the date first.');
+    setMessage((await setStatus(b.id, status)) || `${b.name}: ${status}. The client is not notified automatically.`);
   }
 
   async function copy(b: Booking) {
@@ -44,7 +42,11 @@ export default function Admin() {
 
   return (
     <main className="admin">
-      <p className="notice wide" role="note">Demo mode: there is no login, and this page only shows data saved in this browser.</p>
+      <div className="wide row">
+        <button type="button" onClick={refresh}>Refresh</button>
+        {loading && <span role="status">Loading…</span>}
+        {problem && <span role="alert" className="error">{problem}</span>}
+      </div>
 
       <dl className="stats wide">
         <div><dt>Waiting for you</dt><dd>{of('pending').length}</dd></div>
@@ -93,6 +95,7 @@ export default function Admin() {
 
       <section className="card">
         <ChatBot
+          host
           title="Host assistant"
           hello="Ask me about your schedule. I see dates, packages and statuses, not client names."
           suggestions={['What is waiting for me?', 'Which weekends are free?']}
@@ -126,12 +129,10 @@ export default function Admin() {
             {onDate.map((b) => <p key={b.id}>{b.name} · {packageName(b.packageId)} · {b.status}</p>)}
             {booked
               ? <p>Booked. Cancel the booking to free this day.</p>
-              : <button type="button" onClick={() => toggleBlocked(date)}>{data.blocked.includes(date) ? 'Unblock this day' : 'Block this day'}</button>}
+              : <button type="button" onClick={async () => setMessage(await toggleBlocked(date))}>{data.blocked.includes(date) ? 'Unblock this day' : 'Block this day'}</button>}
           </div>
         )}
       </section>
-
-      <p className="wide"><button type="button" onClick={() => window.confirm('Replace all demo data with the samples?') && resetDemo()}>Reset demo data</button></p>
     </main>
   );
 }

@@ -1,28 +1,26 @@
 # Slotrr
 
-Smart event scheduling.
+Smart event scheduling: 3-step client booking, host dashboard and AI assistants.
 
-3-step client booking, host dashboard and AI assistants for an event host.
+- Booking page: `/`
+- Host dashboard: `/#admin` (email, password, then 6-digit PIN)
 
-- Client page: `/`
-- Host dashboard: `/#admin` (no login yet)
+## Run locally
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill in the Gemini key and the two Supabase values.
+3. `npm run dev`
 
-**Demo mode:** all data is saved in one browser only. Supabase is the next milestone.
+## Create the host account
+1. Supabase dashboard > Authentication > Users > Add user (tick Auto Confirm).
+2. In the SQL Editor run, with your email:
+   `insert into public.admins select id from auth.users where email = 'you@example.com';`
+3. Authentication > Sign In / Providers: turn off "Allow new users to sign up".
+4. Open `/#admin` straight away and create your PIN.
 
-## Run it in VS Code
-1. Install Node.js 22 or newer.
-2. Unzip, then in VS Code choose File > Open Folder > `event-scheduler`.
-3. Open Terminal > New Terminal and run `npm install`.
-4. Get a free key at https://aistudio.google.com/apikey
-5. Copy `.env.example` to `.env.local` and paste the key after `GEMINI_API_KEY=`.
-6. Run `npm run dev` and open the address it prints.
+Forgot the PIN? In the SQL Editor: `delete from private.admin_pins;` then set a new one.
 
-Without a key the assistant still checks dates, but does not use AI.
+## Database
+The SQL is in `supabase/migrations/`. Package ids are also listed in the `bookings` table rule.
 
 ## Commands
-- `npm test` runs the tests
-- `npm run build` type-checks and builds
-
-## Customize
-Business name and packages are in `shared/schedule.ts`; sample bookings are in `src/store.ts`.
-The name and logo also appear in `index.html` and `src/App.tsx`.
+`npm test`, `npm run build`

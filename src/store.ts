@@ -1,82 +1,87 @@
-// Demo data kept in this browser. Supabase replaces this file in the next milestone.
-import { useSyncExternalStore } from 'react';
-import { addDays, todayISO, type Booking, type BookingRequest, type RequestStatus } from '../shared/schedule';
+import { useCallback, useEffect, useState } from 'react';
+import type { Booking, BookingRequest, RequestStatus } from '../shared/schedule';
+import { supabase } from './supabase';
 
 export interface Data {
   bookings: Booking[];
   blocked: string[];
 }
 
-const KEY = 'event-scheduler-v2';
+const OFFLINE = 'Could not reach the database. Check your connection and try again.';
+// Only messages our own database rules raise (P0001) are safe to show.
+const friendly = (error: { code?: string; message: string }) => (error.code === 'P0001' ? error.message : OFFLINE);
 
-function sample(): Data {
-  const today = todayISO();
-  const make = (n: number, status: RequestStatus, days: number, packageId: string): Booking => ({
-    id: `sample-${n}`, status, packageId, date: addDays(today, days),
-    name: `Sample Client ${n}`, email: `client${n}@example.com`, notes: '',
-  });
-  return {
-    bookings: [make(1, 'confirmed', 5, 'full'), make(2, 'confirmed', 12, 'basic'), make(3, 'pending', 9, 'basic'), make(4, 'pending', 20, 'custom')],
-    blocked: [addDays(today, 19)],
-  };
+/** Dates clients cannot book. Holds no client details. */
+export function useAvailability() {
+  const [dates, setDates] = useState<string[]>([]);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  const refresh = useCallback(async () => {
+    if (!supabase) return setState('error');
+    const { data, error } = await supabase.rpc('unavailable_dates');
+    if (error) return setState('error');
+    setDates(data as string[]);
+    setState('ready');
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    addEventListener('focus', refresh);
+    return () => removeEventListener('focus', refresh);
+  }, [refresh]);
+
+  return { dates, state, refresh };
 }
 
-function load(): Data {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (Array.isArray(saved?.bookings) && Array.isArray(saved?.blocked)) return saved;
-  } catch {
-    /* storage unavailable or damaged: start from samples */
+export async function sendRequest(r: BookingRequest): Promise<{ reference: string } | { error: string }> {
+  if (!supabase) return { error: OFFLINE };
+  const id = crypto.randomUUID();
+  const { error } = await supabase
+    .from('bookings')
+    .insert({ id, name: r.name, email: r.email, date: r.date, package_id: r.packageId, notes: r.notes });
+  return error ? { error: friendly(error) } : { reference: id.slice(0, 8).toUpperCase() };
+}
+
+/** Host only: the database returns nothing without password and PIN. */
+export function useAdminData() {
+  const [data, setData] = useState<Data>({ bookings: [], blocked: [] });
+  const [problem, setProblem] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    if (!supabase) return;
+    const [bookings, blocked] = await Promise.all([
+      supabase.from('bookings').select('id,name,email,date,notes,status,packageId:package_id').order('date').limit(1000),
+      supabase.from('blocked_dates').select('date'),
+    ]);
+    setLoading(false);
+    if (bookings.error || blocked.error) return setProblem(OFFLINE);
+    setProblem('');
+    setData({ bookings: bookings.data as unknown as Booking[], blocked: blocked.data.map((b) => b.date as string) });
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  /** Returns an error message, or '' on success. */
+  async function setStatus(id: string, status: RequestStatus) {
+    if (!supabase) return OFFLINE;
+    const { data: rows, error } = await supabase.from('bookings').update({ status }).eq('id', id).select('id');
+    await refresh();
+    if (error) return error.code === '23505' ? 'That date already has a confirmed booking.' : friendly(error);
+    return rows.length ? '' : 'Not saved. Your dashboard may have locked; reload the page.';
   }
-  return sample();
-}
 
-let data = load();
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
-
-function save(next: Data) {
-  data = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(data));
-  } catch {
-    /* keep working in memory */
+  async function toggleBlocked(date: string) {
+    if (!supabase) return OFFLINE;
+    const table = supabase.from('blocked_dates');
+    const { error } = data.blocked.includes(date) ? await table.delete().eq('date', date) : await table.insert({ date });
+    await refresh();
+    return error ? friendly(error) : '';
   }
-  emit();
+
+  return { data, loading, problem, refresh, setStatus, toggleBlocked };
 }
-
-// Keep a second tab (for example the admin page) in step.
-window.addEventListener('storage', (e) => {
-  if (e.key === KEY) {
-    data = load();
-    emit();
-  }
-});
-
-export const useData = () =>
-  useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => data);
-
-export const unavailableOf = (d: Data) => [
-  ...new Set([...d.blocked, ...d.bookings.filter((b) => b.status === 'confirmed').map((b) => b.date)]),
-];
-
-export function addRequest(request: BookingRequest): Booking {
-  const booking: Booking = { ...request, id: Date.now().toString(36), status: 'pending' };
-  save({ ...data, bookings: [...data.bookings, booking] });
-  return booking;
-}
-
-/** Returns false when the date is already taken. */
-export function setStatus(id: string, status: RequestStatus): boolean {
-  const target = data.bookings.find((b) => b.id === id);
-  if (!target || (status === 'confirmed' && unavailableOf(data).includes(target.date))) return false;
-  save({ ...data, bookings: data.bookings.map((b) => (b.id === id ? { ...b, status } : b)) });
-  return true;
-}
-
-export function toggleBlocked(date: string) {
-  const blocked = data.blocked.includes(date) ? data.blocked.filter((d) => d !== date) : [...data.blocked, date];
-  save({ ...data, blocked });
-}
-
-export const resetDemo = () => save(sample());

@@ -3,13 +3,14 @@ import { BUSINESS } from '../shared/schedule';
 import Admin from './Admin';
 import BookingForm from './BookingForm';
 import ChatBot from './ChatBot';
-import { unavailableOf, useData } from './store';
+import HostGate from './HostGate';
+import { useAvailability } from './store';
 
 export default function App() {
   const [admin, setAdmin] = useState(location.hash === '#admin');
   const [date, setDate] = useState('');
   const [chat, setChat] = useState(false);
-  const unavailable = unavailableOf(useData());
+  const availability = useAvailability();
 
   useEffect(() => {
     const onHash = () => setAdmin(location.hash === '#admin');
@@ -29,10 +30,7 @@ export default function App() {
             </svg>
             {BUSINESS.name}
           </span>
-          <div className="tabs">
-            <a href="#" aria-current={admin ? undefined : 'page'}>Book</a>
-            <a href="#admin" aria-current={admin ? 'page' : undefined}>Dashboard</a>
-          </div>
+          {admin && <a href="#">Booking page</a>}
         </nav>
       </div>
       <header>
@@ -40,10 +38,12 @@ export default function App() {
         <p>{admin ? 'Review requests and manage your availability.' : 'Choose a date, pick a package and send your request.'}</p>
       </header>
       {admin ? (
-        <Admin />
+        <HostGate>
+          <Admin />
+        </HostGate>
       ) : (
         <main className="client">
-          <BookingForm date={date} onDateChange={setDate} />
+          <BookingForm date={date} onDateChange={setDate} availability={availability} />
           {/* Stays mounted so the conversation is kept when closed. */}
           <aside id="assistant" className="card drawer" hidden={!chat} onKeyDown={(e) => e.key === 'Escape' && setChat(false)}>
             <button type="button" className="close" onClick={() => setChat(false)} aria-label="Close assistant">×</button>
@@ -51,7 +51,7 @@ export default function App() {
               title="Booking assistant"
               hello="Hi! Which date do you have in mind for your event?"
               suggestions={['Next free Saturday?', 'What packages are there?']}
-              context={{ unavailable }}
+              context={{}}
               onPickDate={(iso) => { setDate(iso); setChat(false); }}
             />
           </aside>

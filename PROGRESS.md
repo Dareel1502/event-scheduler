@@ -1,21 +1,19 @@
 # Project: Slotrr
 Goal: an event host shows availability; clients ask an AI bot and send booking requests; host manages them.
 Audience: clients on phones; one host/admin.
-Stack: React + TypeScript + Vite, Vercel function for Gemini, Supabase (milestone 2).
+Stack: React + TypeScript + Vite, Vercel function for Gemini, Supabase project slotrr (akjpiypsjukkppqgmiqx).
 Design: white, ink text, cobalt #3448e0 accent; Plus Jakarta Sans.
 Assumptions: one event per day, Asia/Singapore, requests need host approval, placeholder name/packages.
 
 ## Tasks
-- [x] M1: calendar, booking form, AI booking bot
-- [x] UX: 3-step booking, floating chat
-- [x] Admin (demo mode): approve/decline/cancel, block dates, copy reply, host assistant
-- [ ] M2: Supabase (tables + RLS), server-side booking validation, admin login, server reads availability  <- resume here
-- [ ] M3: deploy to Vercel, email notifications
+- [x] Booking flow, dashboard, AI assistants, Slotrr design
+- [x] Supabase tables, access rules, host password + PIN (rules tested in SQL)
+- [ ] Create host account and PIN, then deploy on Vercel  <- resume here
+- [ ] Email notifications
 
 ## Open bugs
-- None known. Not tested: real Gemini replies (no key yet), Vercel deploy.
-- To decide: same-day requests are currently allowed.
+- None known. Not tested: real Gemini replies from this workspace, live Vercel site, real browser sign-in against Supabase.
 
 ## Notes for the next session
-- Gemini free tier uses prompts to improve Google products: never send client names/contacts to it.
-- Demo data lives in src/store.ts; replace with Supabase in M2. Hide the dashboard link from clients then.
+- Vercel Hobby is non-commercial only.
+- Booking spam limits: 3 pending per email, 30 requests per hour overall.

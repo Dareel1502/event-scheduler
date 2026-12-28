@@ -103,3 +103,5 @@ label .hint { display: block; margin-top: .25rem; }
 .bubble button { display: block; margin-top: .5rem; color: var(--ink); }
 .chat-input { display: flex; gap: .5rem; margin-top: .75rem; }
 .chat-input input { margin: 0; }
+.gate { max-width: 420px; padding-bottom: 3rem; }
+.hostbar { max-width: 1120px; margin: 0 auto 1rem; padding: 0 1rem; display: flex; justify-content: flex-end; gap: .5rem; }

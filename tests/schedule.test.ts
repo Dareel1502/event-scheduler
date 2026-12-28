@@ -37,3 +37,17 @@ test('redaction and fallback', () => {
   assert.equal(redact('is 2027-02-14 free'), 'is 2027-02-14 free');
   assert.equal(fallbackReply(addDays(today, 5), today, [addDays(today, 5)]).date, '');
 });
+
+test('host assistant is refused without an unlocked host', async () => {
+  const real = globalThis.fetch;
+  process.env.VITE_SUPABASE_URL = 'https://db.test';
+  globalThis.fetch = async () => Response.json('locked');
+  const body = JSON.stringify({ mode: 'admin', messages: [{ role: 'user', text: 'hi' }] });
+  try {
+    assert.equal((await handleChat('POST', body, 'f')).status, 401);
+    assert.equal((await handleChat('POST', body, 'g', 'Bearer stolen')).status, 401);
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.VITE_SUPABASE_URL;
+  }
+});

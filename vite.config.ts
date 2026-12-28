@@ -23,6 +23,7 @@ function devApi(): Plugin {
             req.method ?? 'GET',
             Buffer.concat(chunks).toString(),
             req.socket.remoteAddress ?? 'local',
+            req.headers.authorization,
           );
           res.statusCode = result.status;
           res.setHeader('Content-Type', 'application/json');
@@ -39,7 +40,7 @@ function devApi(): Plugin {
 
 export default defineConfig(({ mode }) => {
   // Loaded into the Node process only; never bundled into the browser code.
-  const env = loadEnv(mode, process.cwd(), 'GEMINI_');
+  const env = loadEnv(mode, process.cwd(), ['GEMINI_', 'VITE_SUPABASE_']);
   Object.assign(process.env, env);
   return { plugins: [react(), devApi()] };
 });

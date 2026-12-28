@@ -1,18 +1,26 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { PACKAGES, prettyDate, statusOf, todayISO, validateBooking, type Booking, type BookingErrors } from '../shared/schedule';
+import { PACKAGES, prettyDate, statusOf, todayISO, validateBooking, type BookingErrors } from '../shared/schedule';
 import Calendar from './Calendar';
-import { addRequest, unavailableOf, useData } from './store';
+import { sendRequest, useAvailability } from './store';
 
 const EMPTY = { name: '', email: '', notes: '' };
 const STEPS = ['Date', 'Package', 'Details'];
 
-export default function BookingForm({ date, onDateChange }: { date: string; onDateChange: (d: string) => void }) {
-  const unavailable = unavailableOf(useData());
+interface Props {
+  date: string;
+  onDateChange: (d: string) => void;
+  availability: ReturnType<typeof useAvailability>;
+}
+
+export default function BookingForm({ date, onDateChange, availability }: Props) {
+  const { dates: unavailable, state, refresh } = availability;
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState('');
   const [step, setStep] = useState(0);
   const [packageId, setPackageId] = useState('');
   const [fields, setFields] = useState(EMPTY);
   const [errors, setErrors] = useState<BookingErrors>({});
-  const [sent, setSent] = useState<Booking | null>(null);
+  const [sent, setSent] = useState<{ reference: string; date: string; packageId: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -34,20 +42,27 @@ export default function BookingForm({ date, onDateChange }: { date: string; onDa
     setStep(next);
   };
 
-  const dateOk = date !== '' && statusOf(date, todayISO(), unavailable) === 'available';
+  const dateOk = state === 'ready' && date !== '' && statusOf(date, todayISO(), unavailable) === 'available';
   const chosen = PACKAGES.find((p) => p.id === packageId);
   const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) =>
     setFields({ ...fields, [key]: e.target.value });
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    if (sending) return;
+    setFailure('');
     const request = { ...fields, name: fields.name.trim(), email: fields.email.trim(), date, packageId };
     const found = validateBooking(request, todayISO(), unavailable);
     setErrors(found);
     if (found.date) return go(0);
     if (Object.keys(found).length) return;
+    setSending(true);
+    const result = await sendRequest(request);
+    setSending(false);
+    refresh();
+    if ('error' in result) return setFailure(result.error);
     moved.current = true;
-    setSent(addRequest(request));
+    setSent({ reference: result.reference, date, packageId });
     setFields(EMPTY);
     setPackageId('');
     setStep(0);
@@ -65,10 +80,10 @@ export default function BookingForm({ date, onDateChange }: { date: string; onDa
     return (
       <section className="card done">
         <div className="check" aria-hidden="true">✓</div>
-        <h2 ref={heading} tabIndex={-1}>Request saved</h2>
+        <h2 ref={heading} tabIndex={-1}>Request sent</h2>
         <p><strong>{prettyDate(sent.date)}</strong><br />{PACKAGES.find((p) => p.id === sent.packageId)?.name}</p>
-        <p>Reference: <strong>{sent.id}</strong></p>
-        <p className="notice">Demo mode: this request is saved in this browser only. The host has not received it, and the date is not confirmed.</p>
+        <p>Reference: <strong>{sent.reference}</strong></p>
+        <p className="notice">The date is not confirmed yet. The host will reply to you by email.</p>
         <button type="button" className="primary" onClick={() => { setSent(null); go(0); }}>Make another request</button>
       </section>
     );
@@ -83,13 +98,17 @@ export default function BookingForm({ date, onDateChange }: { date: string; onDa
       {step === 0 && (
         <>
           <h2 id="step-title" ref={heading} tabIndex={-1}>When is your event?</h2>
+          {state === 'loading' && <p role="status">Loading open dates…</p>}
+          {state === 'error' && (
+            <p role="alert" className="error">Could not load open dates. <button type="button" onClick={refresh}>Try again</button></p>
+          )}
           <Calendar
             selected={date}
             onSelect={onDateChange}
             legend="Outlined days are open. Struck-through days are taken."
             day={(iso) => {
               const status = statusOf(iso, todayISO(), unavailable);
-              return { className: status, disabled: status !== 'available', label: status === 'available' ? 'open' : 'not available' };
+              return { className: status, disabled: state !== 'ready' || status !== 'available', label: status === 'available' ? 'open' : 'not available' };
             }}
           />
           {errors.date && <p className="error" role="alert">{errors.date}</p>}
@@ -135,9 +154,11 @@ export default function BookingForm({ date, onDateChange }: { date: string; onDa
             <span className="hint">{fields.notes.length}/500</span>
             {error('notes')}
           </label>
+          <p className="hint">Your name and email are used only to reply about this booking.</p>
+          {failure && <p role="alert" className="error">{failure}</p>}
           <div className="actions">
             <button type="button" onClick={() => go(1)}>Back</button>
-            <button type="submit" className="primary">Send request</button>
+            <button type="submit" className="primary" disabled={sending}>{sending ? 'Sending…' : 'Send request'}</button>
           </div>
         </form>
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { supabase } from './supabase';
 
 type Message = { role: 'user' | 'bot'; text: string; date?: string };
 
@@ -8,9 +9,10 @@ interface Props {
   suggestions: string[];
   context: Record<string, unknown>;
   onPickDate?: (iso: string) => void;
+  host?: boolean;
 }
 
-export default function ChatBot({ title, hello, suggestions, context, onPickDate }: Props) {
+export default function ChatBot({ title, hello, suggestions, context, onPickDate, host }: Props) {
   const [messages, setMessages] = useState<Message[]>([{ role: 'bot', text: hello }]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,9 +31,10 @@ export default function ChatBot({ title, hello, suggestions, context, onPickDate
     setBusy(true);
     let reply: Message;
     try {
+      const token = host ? (await supabase?.auth.getSession())?.data.session?.access_token : undefined;
       const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
         body: JSON.stringify({ ...context, messages: next.slice(-8).map((m) => ({ role: m.role, text: m.text.slice(0, 1000) })) }),
       });
       const data = await response.json();

@@ -129,11 +129,37 @@ async function askGemini(input: Input, key: string, today: string) {
   return { reply: parsed.reply.slice(0, 1500), date };
 }
 
-export async function handleChat(method: string, raw: string, ip: string): Promise<ChatResult> {
+/** Calls a database function with the public key, plus the host's token if given. */
+async function rpc(name: string, authorization?: string): Promise<unknown> {
+  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
+  const response = await fetch(`${process.env.VITE_SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: key, ...(authorization && { Authorization: authorization }) },
+    body: '{}',
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Database returned ${response.status}`);
+  return response.json();
+}
+
+export async function handleChat(method: string, raw: string, ip: string, authorization?: string): Promise<ChatResult> {
   if (method !== 'POST') return { status: 405, body: { error: 'Use POST' } };
   if (rateLimited(ip)) return { status: 429, body: { error: 'Too many messages. Wait a minute.' } };
   const input = raw.length <= 30_000 ? parseInput(raw) : null;
   if (!input) return { status: 400, body: { error: 'Invalid message' } };
+
+  if (process.env.VITE_SUPABASE_URL) {
+    try {
+      // The host assistant needs a signed-in, PIN-unlocked host.
+      if (input.admin && (!authorization || (await rpc('pin_status', authorization)) !== 'unlocked'))
+        return { status: 401, body: { error: 'Unlock the dashboard to use the host assistant.' } };
+      // Never trust availability sent by the browser.
+      input.unavailable = (await rpc('unavailable_dates')) as string[];
+    } catch (error) {
+      console.error('Database check failed:', (error as Error).message);
+      return { status: 503, body: { error: 'I cannot check availability right now. Please try again.' } };
+    }
+  }
 
   const today = todayISO();
   const key = process.env.GEMINI_API_KEY;

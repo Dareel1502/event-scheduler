@@ -44,7 +44,7 @@ export default function Admin() {
 
   return (
     <main className="admin">
-      <p className="notice wide">Demo mode: there is no login, and this page only shows data saved in this browser.</p>
+      <p className="notice wide" role="note">Demo mode: there is no login, and this page only shows data saved in this browser.</p>
 
       <dl className="stats wide">
         <div><dt>Waiting for you</dt><dd>{of('pending').length}</dd></div>
@@ -52,6 +52,7 @@ export default function Admin() {
         <div><dt>Blocked days</dt><dd>{data.blocked.filter((d) => d >= today).length}</dd></div>
       </dl>
 
+      <div className="column">
       <section className="card">
         <h2>Requests</h2>
         <div className="chips">
@@ -60,12 +61,17 @@ export default function Admin() {
           ))}
         </div>
         <p role="status" className="hint">{message}</p>
-        {of(filter).length === 0 && <p>No {filter} requests.</p>}
+        {of(filter).length === 0 && <p className="empty">No {filter} requests.</p>}
         <ul className="list">
           {of(filter).map((b) => (
             <li key={b.id}>
-              <strong>{prettyDate(b.date)}</strong>
-              <span>{b.name} · {packageName(b.packageId)}</span>
+              <span className="avatar" aria-hidden="true">{b.name.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? '?'}</span>
+              <div>
+              <div className="who">
+                <strong>{b.name}</strong>
+                <span className={`badge ${b.status}`}>{b.status}</span>
+              </div>
+              <p className="meta">{prettyDate(b.date)} · {packageName(b.packageId)}</p>
               <a href={`mailto:${b.email}`}>{b.email}</a>
               {b.notes && <q>{b.notes}</q>}
               <div className="row">
@@ -79,17 +85,33 @@ export default function Admin() {
                 {b.status === 'confirmed' && <button type="button" onClick={() => act(b, 'declined')}>Cancel booking</button>}
                 {b.status !== 'pending' && <button type="button" onClick={() => copy(b)}>Copy reply</button>}
               </div>
+              </div>
             </li>
           ))}
         </ul>
       </section>
 
       <section className="card">
+        <ChatBot
+          title="Host assistant"
+          hello="Ask me about your schedule. I see dates, packages and statuses, not client names."
+          suggestions={['What is waiting for me?', 'Which weekends are free?']}
+          context={{
+            mode: 'admin',
+            unavailable,
+            // Names, emails and notes are deliberately left out.
+            schedule: upcoming.slice(0, 200).map(({ date, packageId, status }) => ({ date, packageId, status })),
+          }}
+        />
+      </section>
+      </div>
+
+      <section className="card">
         <h2>Calendar</h2>
         <Calendar
           selected={date}
           onSelect={setDate}
-          legend="Purple: booked. Gold dot: request waiting. Struck through: blocked."
+          legend="Blue: booked. Orange dot: request waiting. Struck through: blocked."
           day={(iso) => {
             const isBooked = data.bookings.some((b) => b.date === iso && b.status === 'confirmed');
             const waiting = data.bookings.some((b) => b.date === iso && b.status === 'pending');
@@ -107,20 +129,6 @@ export default function Admin() {
               : <button type="button" onClick={() => toggleBlocked(date)}>{data.blocked.includes(date) ? 'Unblock this day' : 'Block this day'}</button>}
           </div>
         )}
-      </section>
-
-      <section className="card">
-        <ChatBot
-          title="Host assistant"
-          hello="Ask me about your schedule. I see dates, packages and statuses, not client names."
-          suggestions={['What is waiting for me?', 'Which weekends are free?']}
-          context={{
-            mode: 'admin',
-            unavailable,
-            // Names, emails and notes are deliberately left out.
-            schedule: upcoming.slice(0, 200).map(({ date, packageId, status }) => ({ date, packageId, status })),
-          }}
-        />
       </section>
 
       <p className="wide"><button type="button" onClick={() => window.confirm('Replace all demo data with the samples?') && resetDemo()}>Reset demo data</button></p>

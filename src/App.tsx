@@ -19,13 +19,25 @@ export default function App() {
 
   return (
     <>
-      <nav>
-        <span className="brand">{BUSINESS.name}</span>
-        <a href={admin ? '#' : '#admin'}>{admin ? 'Client page' : 'Host dashboard'}</a>
-      </nav>
+      <div className="topbar">
+        <nav aria-label="Main">
+          <span className="logo">
+            <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="#3448e0" />
+              <path fill="#fff" opacity=".5" d="M7 7h8v8H7zM17 7h8v8h-8zM7 17h8v8H7z" />
+              <path fill="#fff" d="M17 17h8v8h-8z" />
+            </svg>
+            {BUSINESS.name}
+          </span>
+          <div className="tabs">
+            <a href="#" aria-current={admin ? undefined : 'page'}>Book</a>
+            <a href="#admin" aria-current={admin ? 'page' : undefined}>Dashboard</a>
+          </div>
+        </nav>
+      </div>
       <header>
-        <h1>{admin ? 'Your schedule' : 'Book your date'}</h1>
-        {!admin && <p>Three short steps. The host confirms every request.</p>}
+        <h1>{admin ? 'Dashboard' : 'Book your event'}</h1>
+        <p>{admin ? 'Review requests and manage your availability.' : 'Choose a date, pick a package and send your request.'}</p>
       </header>
       {admin ? (
         <Admin />

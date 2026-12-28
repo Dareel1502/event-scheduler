@@ -64,6 +64,7 @@ export default function BookingForm({ date, onDateChange }: { date: string; onDa
   if (sent)
     return (
       <section className="card done">
+        <div className="check" aria-hidden="true">✓</div>
         <h2 ref={heading} tabIndex={-1}>Request saved</h2>
         <p><strong>{prettyDate(sent.date)}</strong><br />{PACKAGES.find((p) => p.id === sent.packageId)?.name}</p>
         <p>Reference: <strong>{sent.id}</strong></p>
@@ -73,6 +74,7 @@ export default function BookingForm({ date, onDateChange }: { date: string; onDa
     );
 
   return (
+    <div className="booking">
     <section className="card" aria-labelledby="step-title">
       <ol className="steps">
         {STEPS.map((s, i) => <li key={s} aria-current={i === step ? 'step' : undefined} className={i < step ? 'complete' : ''}>{s}</li>)}
@@ -120,7 +122,6 @@ export default function BookingForm({ date, onDateChange }: { date: string; onDa
       {step === 2 && (
         <form onSubmit={submit} noValidate>
           <h2 id="step-title" ref={heading} tabIndex={-1}>Your details</h2>
-          <p className="summary">{date && prettyDate(date)} · {chosen?.name}</p>
           <label>Your name
             <input value={fields.name} onChange={set('name')} autoComplete="name" maxLength={80} {...aria('name')} />
             {error('name')}
@@ -141,5 +142,18 @@ export default function BookingForm({ date, onDateChange }: { date: string; onDa
         </form>
       )}
     </section>
+    <aside className="card aside" aria-label="Your booking summary">
+      <h2>Your booking</h2>
+      <dl>
+        <div><dt>Date</dt><dd>{dateOk ? prettyDate(date) : 'Not chosen'}</dd></div>
+        <div><dt>Package</dt><dd>{chosen?.name ?? 'Not chosen'}</dd></div>
+      </dl>
+      <h3>What happens next</h3>
+      <ul>
+        <li>Your request is reviewed by the host.</li>
+        <li>The date is yours only after it is confirmed.</li>
+      </ul>
+    </aside>
+    </div>
   );
 }

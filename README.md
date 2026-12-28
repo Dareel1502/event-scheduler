@@ -1,4 +1,6 @@
-# Event Scheduler
+# Slotrr
+
+Smart event scheduling.
 
 3-step client booking, host dashboard and AI assistants for an event host.
 
@@ -23,4 +25,4 @@ Without a key the assistant still checks dates, but does not use AI.
 
 ## Customize
 Business name and packages are in `shared/schedule.ts`; sample bookings are in `src/store.ts`.
-The name also appears in the page title in `index.html`.
+The name and logo also appear in `index.html` and `src/App.tsx`.

@@ -1,5 +1,5 @@
 // Edit your business name and packages here.
-export const BUSINESS = { name: 'Your Event Co.', timeZone: 'Asia/Singapore' };
+export const BUSINESS = { name: 'Slotrr', timeZone: 'Asia/Singapore' };
 
 export const PACKAGES = [
   { id: 'basic', name: 'Basic hosting', detail: 'Up to 3 hours (placeholder)' },

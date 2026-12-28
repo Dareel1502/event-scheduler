@@ -1,8 +1,8 @@
-# Project: Event Scheduler
+# Project: Slotrr
 Goal: an event host shows availability; clients ask an AI bot and send booking requests; host manages them.
 Audience: clients on phones; one host/admin.
 Stack: React + TypeScript + Vite, Vercel function for Gemini, Supabase (milestone 2).
-Design: ink on warm paper, plum accent, marigold highlights; Fraunces + Karla.
+Design: white, ink text, cobalt #3448e0 accent; Plus Jakarta Sans.
 Assumptions: one event per day, Asia/Singapore, requests need host approval, placeholder name/packages.
 
 ## Tasks

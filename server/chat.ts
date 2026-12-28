@@ -1,6 +1,6 @@
 import {
   BUSINESS, PACKAGES, MONTHS_AHEAD,
-  addDays, isRealDate, statusOf, todayISO, unavailableDates,
+  addDays, isRealDate, statusOf, todayISO,
 } from '../shared/schedule.js';
 
 type Turn = { role: 'user' | 'bot'; text: string };
@@ -16,9 +16,13 @@ function rateLimited(ip: string, now = Date.now()): boolean {
   return recent.length > 10;
 }
 
-function parseTurns(raw: string): Turn[] | null {
+type Slot = { date: string; packageId: string; status: string };
+type Input = { turns: Turn[]; admin: boolean; unavailable: string[]; schedule: Slot[] };
+
+// The browser supplies demo availability, so every value is checked before use.
+function parseInput(raw: string): Input | null {
   try {
-    const { messages } = JSON.parse(raw);
+    const { messages, mode, unavailable, schedule } = JSON.parse(raw);
     if (!Array.isArray(messages) || messages.length === 0) return null;
     const turns = messages.slice(-8);
     const ok = turns.every(
@@ -26,7 +30,19 @@ function parseTurns(raw: string): Turn[] | null {
         (m?.role === 'user' || m?.role === 'bot') &&
         typeof m.text === 'string' && m.text.trim() && m.text.length <= 1000,
     );
-    return ok && turns[turns.length - 1].role === 'user' ? turns : null;
+    if (!ok || turns[turns.length - 1].role !== 'user') return null;
+    const validDate = (d: unknown): d is string => typeof d === 'string' && isRealDate(d);
+    return {
+      turns,
+      admin: mode === 'admin',
+      unavailable: Array.isArray(unavailable) ? unavailable.filter(validDate).slice(0, 400) : [],
+      schedule: Array.isArray(schedule)
+        ? schedule
+            .filter((s) => validDate(s?.date) && PACKAGES.some((p) => p.id === s.packageId) && ['pending', 'confirmed', 'declined'].includes(s.status))
+            .slice(0, 200)
+            .map((s) => ({ date: s.date, packageId: s.packageId, status: s.status }))
+        : [],
+    };
   } catch {
     return null;
   }
@@ -39,38 +55,51 @@ export function redact(text: string): string {
     .replace(/\+?\d[\d ()]{6,}\d/g, '[number removed]');
 }
 
-function systemPrompt(today: string): string {
-  return [
-    `You are the booking assistant for ${BUSINESS.name}, an event host.`,
+function systemPrompt(input: Input, today: string): string {
+  const facts = [
     `Today is ${today} (${BUSINESS.timeZone}).`,
     `Bookings are one event per day, from today up to ${addDays(today, MONTHS_AHEAD * 30)}.`,
-    `UNAVAILABLE dates: ${unavailableDates(today).join(', ')}. All other dates in range are open.`,
-    `Packages: ${PACKAGES.map((p) => `${p.name}: ${p.detail}`).join('; ')}.`,
-    'Guide the client: find a date, choose a package, then send the request with the form on this page.',
-    'A request is not a confirmed booking; the host must approve it.',
-    'Do not invent prices, discounts, policies or contact details. If unsure, say the host will confirm.',
-    'Do not ask for names, emails or phone numbers. Reply briefly, in plain text, in the client\'s language.',
+    `UNAVAILABLE dates: ${input.unavailable.join(', ') || 'none'}. All other dates in range are open.`,
+    `Packages: ${PACKAGES.map((p) => `${p.id} = ${p.name}: ${p.detail}`).join('; ')}.`,
+  ];
+  const role = input.admin
+    ? [
+        `You help the host of ${BUSINESS.name} review their schedule. Client names are hidden from you.`,
+        `Upcoming requests: ${JSON.stringify(input.schedule)}.`,
+        'You cannot change anything; tell the host to use the dashboard buttons.',
+      ]
+    : [
+        `You are the booking assistant for ${BUSINESS.name}, an event host.`,
+        'Guide the client through the 3 steps on this page: date, package, details.',
+        'A request is not a confirmed booking; the host must approve it.',
+        'Do not ask for names, emails or phone numbers.',
+      ];
+  return [
+    ...role, ...facts,
+    'Do not invent prices, discounts, policies or contact details. Reply briefly, in plain text, in the user\'s language.',
     'Answer as JSON: {"reply": string, "date": "YYYY-MM-DD" or ""}. Put a date only if you suggest one open date.',
   ].join('\n');
 }
 
 /** Used when there is no API key or Gemini fails: answers date questions only. */
-export function fallbackReply(text: string, today = todayISO()): { reply: string; date: string } {
+export function fallbackReply(text: string, today = todayISO(), unavailable: string[] = []): { reply: string; date: string } {
   const date = text.match(/\d{4}-\d{2}-\d{2}/)?.[0];
   if (date && isRealDate(date)) {
-    return statusOf(date, today) === 'available'
+    return statusOf(date, today, unavailable) === 'available'
       ? { reply: `${date} is open. Send a request with the form and the host will confirm.`, date }
       : { reply: `${date} is not available. Please pick another date on the calendar.`, date: '' };
   }
   let next = today;
-  while (statusOf(next, today) !== 'available') next = addDays(next, 1);
+  while (statusOf(next, today, unavailable) !== 'available') next = addDays(next, 1);
   return {
     reply: `The AI assistant is offline, so I can only check dates. Type one as YYYY-MM-DD. The next open date is ${next}.`,
     date: next,
   };
 }
 
-async function askGemini(turns: Turn[], key: string, today: string) {
+async function askGemini(input: Input, key: string, today: string) {
+  // The greeting is ours, not the model's: start the history at the first user turn.
+  const turns = input.turns.slice(input.turns.findIndex((t) => t.role === 'user'));
   const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -79,7 +108,7 @@ async function askGemini(turns: Turn[], key: string, today: string) {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt(today) }] },
+        systemInstruction: { parts: [{ text: systemPrompt(input, today) }] },
         contents: turns.map((t) => ({
           role: t.role === 'bot' ? 'model' : 'user',
           parts: [{ text: redact(t.text) }],
@@ -94,7 +123,7 @@ async function askGemini(turns: Turn[], key: string, today: string) {
   if (typeof parsed.reply !== 'string' || !parsed.reply) throw new Error('Empty reply');
   // Never trust a date from the model without checking it.
   const date =
-    typeof parsed.date === 'string' && isRealDate(parsed.date) && statusOf(parsed.date, today) === 'available'
+    typeof parsed.date === 'string' && isRealDate(parsed.date) && statusOf(parsed.date, today, input.unavailable) === 'available'
       ? parsed.date
       : '';
   return { reply: parsed.reply.slice(0, 1500), date };
@@ -103,17 +132,22 @@ async function askGemini(turns: Turn[], key: string, today: string) {
 export async function handleChat(method: string, raw: string, ip: string): Promise<ChatResult> {
   if (method !== 'POST') return { status: 405, body: { error: 'Use POST' } };
   if (rateLimited(ip)) return { status: 429, body: { error: 'Too many messages. Wait a minute.' } };
-  const turns = raw.length <= 20_000 ? parseTurns(raw) : null;
-  if (!turns) return { status: 400, body: { error: 'Invalid message' } };
+  const input = raw.length <= 30_000 ? parseInput(raw) : null;
+  if (!input) return { status: 400, body: { error: 'Invalid message' } };
 
   const today = todayISO();
   const key = process.env.GEMINI_API_KEY;
   if (key) {
     try {
-      return { status: 200, body: { ...(await askGemini(turns, key, today)), ai: true } };
+      return { status: 200, body: { ...(await askGemini(input, key, today)), ai: true } };
     } catch (error) {
       console.error('Gemini call failed:', (error as Error).message);
     }
   }
-  return { status: 200, body: { ...fallbackReply(turns[turns.length - 1].text, today), ai: false } };
+  if (input.admin) {
+    const count = (status: string) => input.schedule.filter((s) => s.status === status).length;
+    const reply = `The AI assistant is offline. Upcoming: ${count('pending')} waiting, ${count('confirmed')} confirmed.`;
+    return { status: 200, body: { reply, date: '', ai: false } };
+  }
+  return { status: 200, body: { ...fallbackReply(input.turns[input.turns.length - 1].text, today, input.unavailable), ai: false } };
 }

@@ -11,12 +11,12 @@ test('dates', () => {
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
   assert.equal(isRealDate('2027-02-30'), false);
   assert.equal(statusOf('2026-12-27', today), 'past');
-  assert.equal(statusOf(addDays(today, 5), today), 'booked');
+  assert.equal(statusOf(addDays(today, 5), today, [addDays(today, 5)]), 'taken');
 });
 
 test('booking validation', () => {
   assert.deepEqual(validateBooking(good, today), {});
-  const bad = validateBooking({ name: ' ', email: 'x', date: addDays(today, 5), packageId: 'no', notes: 'a'.repeat(501) }, today);
+  const bad = validateBooking({ name: ' ', email: 'x', date: addDays(today, 5), packageId: 'no', notes: 'a'.repeat(501) }, today, [addDays(today, 5)]);
   assert.equal(Object.keys(bad).length, 5);
 });
 
@@ -35,5 +35,5 @@ test('chat guards', async () => {
 test('redaction and fallback', () => {
   assert.equal(redact('me@x.com +65 9123 4567'), '[email removed] [number removed]');
   assert.equal(redact('is 2027-02-14 free'), 'is 2027-02-14 free');
-  assert.equal(fallbackReply(addDays(today, 5), today).date, '');
+  assert.equal(fallbackReply(addDays(today, 5), today, [addDays(today, 5)]).date, '');
 });

@@ -1,4 +1,4 @@
-// Sample data. Replace with your real packages; dates move to Supabase in milestone 2.
+// Edit your business name and packages here.
 export const BUSINESS = { name: 'Your Event Co.', timeZone: 'Asia/Singapore' };
 
 export const PACKAGES = [
@@ -7,9 +7,8 @@ export const PACKAGES = [
   { id: 'custom', name: 'Custom', detail: 'Tell us what you need' },
 ];
 
-export type DayStatus = 'available' | 'booked' | 'blocked' | 'past' | 'too-far';
-
 export const MONTHS_AHEAD = 12;
+export type DayStatus = 'available' | 'taken' | 'past' | 'too-far';
 
 /** Today's date (YYYY-MM-DD) where the business is, not where the server is. */
 export function todayISO(now = new Date()): string {
@@ -28,22 +27,16 @@ export function isRealDate(iso: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
 }
 
-// Demo bookings are relative to today so the calendar always has examples.
-const BOOKED_OFFSETS = [5, 12, 13, 26, 40];
-const BLOCKED_OFFSETS = [19, 33];
-
-export function statusOf(iso: string, today = todayISO()): DayStatus {
-  if (iso < today) return 'past';
-  if (iso > addDays(today, MONTHS_AHEAD * 30)) return 'too-far';
-  if (BOOKED_OFFSETS.some((n) => addDays(today, n) === iso)) return 'booked';
-  if (BLOCKED_OFFSETS.some((n) => addDays(today, n) === iso)) return 'blocked';
-  return 'available';
+export function prettyDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
 }
 
-export function unavailableDates(today = todayISO()): string[] {
-  return [...BOOKED_OFFSETS, ...BLOCKED_OFFSETS]
-    .sort((a, b) => a - b)
-    .map((n) => addDays(today, n));
+export function statusOf(iso: string, today = todayISO(), unavailable: string[] = []): DayStatus {
+  if (iso < today) return 'past';
+  if (iso > addDays(today, MONTHS_AHEAD * 30)) return 'too-far';
+  return unavailable.includes(iso) ? 'taken' : 'available';
 }
 
 export interface BookingRequest {
@@ -54,16 +47,18 @@ export interface BookingRequest {
   notes: string;
 }
 
+export type RequestStatus = 'pending' | 'confirmed' | 'declined';
+export type Booking = BookingRequest & { id: string; status: RequestStatus };
 export type BookingErrors = Partial<Record<keyof BookingRequest, string>>;
 
-export function validateBooking(b: BookingRequest, today = todayISO()): BookingErrors {
+export function validateBooking(b: BookingRequest, today = todayISO(), unavailable: string[] = []): BookingErrors {
   const errors: BookingErrors = {};
   const name = b.name.trim();
   if (name.length < 2 || name.length > 80) errors.name = 'Enter your name (2 to 80 characters).';
   if (b.email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email.trim()))
     errors.email = 'Enter a valid email address.';
   if (!isRealDate(b.date)) errors.date = 'Pick a date.';
-  else if (statusOf(b.date, today) !== 'available') errors.date = 'That date is not available.';
+  else if (statusOf(b.date, today, unavailable) !== 'available') errors.date = 'That date is not available.';
   if (!PACKAGES.some((p) => p.id === b.packageId)) errors.packageId = 'Choose a package.';
   if (b.notes.length > 500) errors.notes = 'Keep notes under 500 characters.';
   return errors;

@@ -1,8 +1,11 @@
 # Event Scheduler
 
-Availability calendar, booking request form and AI booking assistant for an event host.
+3-step client booking, host dashboard and AI assistants for an event host.
 
-**Demo mode:** booking requests are saved in the visitor's browser only. The host does not receive them until milestone 2 (Supabase).
+- Client page: `/`
+- Host dashboard: `/#admin` (no login yet)
+
+**Demo mode:** all data is saved in one browser only. Supabase is the next milestone.
 
 ## Run it in VS Code
 1. Install Node.js 22 or newer.
@@ -19,5 +22,5 @@ Without a key the assistant still checks dates, but does not use AI.
 - `npm run build` type-checks and builds
 
 ## Customize
-Business name, packages and sample booked dates are in `shared/schedule.ts`.
+Business name and packages are in `shared/schedule.ts`; sample bookings are in `src/store.ts`.
 The name also appears in the page title in `index.html`.

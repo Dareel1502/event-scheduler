@@ -1,50 +1,60 @@
 import { useEffect, useState } from 'react';
-import { MONTHS_AHEAD, statusOf, todayISO } from '../shared/schedule';
+import { MONTHS_AHEAD, todayISO } from '../shared/schedule';
 
-const LABEL = { available: 'open', booked: 'booked', blocked: 'host unavailable', past: 'past', 'too-far': 'not yet open' };
+export interface Day {
+  className: string;
+  label: string;
+  disabled?: boolean;
+}
 
-export default function Calendar({ selected, onSelect }: { selected: string; onSelect: (iso: string) => void }) {
+interface Props {
+  selected: string;
+  onSelect: (iso: string) => void;
+  day: (iso: string) => Day;
+  legend: string;
+}
+
+export default function Calendar({ selected, onSelect, day, legend }: Props) {
   const today = todayISO();
+  const monthsFromNow = (iso: string) =>
+    (Number(iso.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(iso.slice(5, 7)) - Number(today.slice(5, 7));
   const [offset, setOffset] = useState(0);
 
-  // Show the month of a date chosen elsewhere (form or chat).
+  // Show the month of a date chosen elsewhere (for example from the chat).
   useEffect(() => {
     if (!selected) return;
-    const months =
-      (Number(selected.slice(0, 4)) - Number(today.slice(0, 4))) * 12 +
-      Number(selected.slice(5, 7)) - Number(today.slice(5, 7));
+    const months = monthsFromNow(selected);
     if (months >= 0 && months <= MONTHS_AHEAD) setOffset(months);
-  }, [selected, today]);
+  }, [selected]);
 
   const first = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 + offset, 1));
   const year = first.getUTCFullYear();
   const month = first.getUTCMonth();
-  const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const count = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const title = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
   return (
-    <section className="card" aria-labelledby="cal-title">
+    <div>
       <div className="cal-head">
         <button type="button" onClick={() => setOffset(offset - 1)} disabled={offset === 0} aria-label="Previous month">‹</button>
-        <h2 id="cal-title" aria-live="polite">{title}</h2>
+        <h3 aria-live="polite">{title}</h3>
         <button type="button" onClick={() => setOffset(offset + 1)} disabled={offset === MONTHS_AHEAD} aria-label="Next month">›</button>
       </div>
       <div className="grid">
-        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
-          <span key={d} className="dow" aria-hidden="true">{d}</span>
-        ))}
+        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => <span key={d} className="dow" aria-hidden="true">{d}</span>)}
         {Array.from({ length: first.getUTCDay() }, (_, i) => <span key={`gap${i}`} />)}
-        {Array.from({ length: days }, (_, i) => {
+        {Array.from({ length: count }, (_, i) => {
           const iso = new Date(Date.UTC(year, month, i + 1)).toISOString().slice(0, 10);
-          const status = statusOf(iso, today);
+          const info = day(iso);
           return (
             <button
               key={iso}
               type="button"
-              className={`day ${status}`}
-              disabled={status !== 'available'}
+              data-date={iso}
+              className={`day ${info.className}`}
+              disabled={info.disabled}
               aria-pressed={selected === iso}
-              aria-label={`${i + 1} ${title}, ${LABEL[status]}`}
+              aria-label={`${i + 1} ${title}, ${info.label}`}
               onClick={() => onSelect(iso)}
             >
               {i + 1}
@@ -52,7 +62,7 @@ export default function Calendar({ selected, onSelect }: { selected: string; onS
           );
         })}
       </div>
-      <p className="legend">Outlined days are open. Struck-through days are taken.</p>
-    </section>
+      <p className="hint">{legend}</p>
+    </div>
   );
 }

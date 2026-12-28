@@ -1,74 +1,145 @@
-import { useState, type FormEvent } from 'react';
-import { PACKAGES, validateBooking, type BookingErrors, type BookingRequest } from '../shared/schedule';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { PACKAGES, prettyDate, statusOf, todayISO, validateBooking, type Booking, type BookingErrors } from '../shared/schedule';
+import Calendar from './Calendar';
+import { addRequest, unavailableOf, useData } from './store';
 
-const EMPTY = { name: '', email: '', packageId: '', notes: '' };
+const EMPTY = { name: '', email: '', notes: '' };
+const STEPS = ['Date', 'Package', 'Details'];
 
 export default function BookingForm({ date, onDateChange }: { date: string; onDateChange: (d: string) => void }) {
+  const unavailable = unavailableOf(useData());
+  const [step, setStep] = useState(0);
+  const [packageId, setPackageId] = useState('');
   const [fields, setFields] = useState(EMPTY);
   const [errors, setErrors] = useState<BookingErrors>({});
-  const [message, setMessage] = useState('');
+  const [sent, setSent] = useState<Booking | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
 
-  const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => {
-    setFields({ ...fields, [key]: e.target.value });
-    setMessage('');
+  // Move focus to the new step's heading (not on first load).
+  useEffect(() => {
+    if (moved.current) heading.current?.focus();
+  }, [step, sent]);
+
+  // A date picked in the chat brings the client back to step 1 to see it.
+  useEffect(() => {
+    if (date) {
+      setSent(null);
+      setStep(0);
+    }
+  }, [date]);
+
+  const go = (next: number) => {
+    moved.current = true;
+    setStep(next);
   };
+
+  const dateOk = date !== '' && statusOf(date, todayISO(), unavailable) === 'available';
+  const chosen = PACKAGES.find((p) => p.id === packageId);
+  const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) =>
+    setFields({ ...fields, [key]: e.target.value });
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const request: BookingRequest = { ...fields, date };
-    const found = validateBooking(request);
+    const request = { ...fields, name: fields.name.trim(), email: fields.email.trim(), date, packageId };
+    const found = validateBooking(request, todayISO(), unavailable);
     setErrors(found);
-    setMessage('');
+    if (found.date) return go(0);
     if (Object.keys(found).length) return;
-    try {
-      const saved = JSON.parse(localStorage.getItem('requests') ?? '[]');
-      localStorage.setItem('requests', JSON.stringify([...saved, request]));
-    } catch {
-      setMessage('Could not save in this browser. Please try another browser.');
-      return;
-    }
+    moved.current = true;
+    setSent(addRequest(request));
     setFields(EMPTY);
+    setPackageId('');
+    setStep(0);
     onDateChange('');
-    setMessage('Demo mode: your request was saved in this browser only. It has not been sent to the host.');
   }
 
-  const error = (key: keyof BookingRequest) =>
+  const error = (key: 'name' | 'email' | 'notes') =>
     errors[key] && <span className="error" id={`${key}-error`}>{errors[key]}</span>;
-  const aria = (key: keyof BookingRequest) => ({
+  const aria = (key: 'name' | 'email' | 'notes') => ({
     'aria-invalid': Boolean(errors[key]),
     'aria-describedby': errors[key] ? `${key}-error` : undefined,
   });
 
+  if (sent)
+    return (
+      <section className="card done">
+        <h2 ref={heading} tabIndex={-1}>Request saved</h2>
+        <p><strong>{prettyDate(sent.date)}</strong><br />{PACKAGES.find((p) => p.id === sent.packageId)?.name}</p>
+        <p>Reference: <strong>{sent.id}</strong></p>
+        <p className="notice">Demo mode: this request is saved in this browser only. The host has not received it, and the date is not confirmed.</p>
+        <button type="button" className="primary" onClick={() => { setSent(null); go(0); }}>Make another request</button>
+      </section>
+    );
+
   return (
-    <section className="card" id="request" aria-labelledby="form-title">
-      <h2 id="form-title">Request a booking</h2>
-      <form onSubmit={submit} noValidate>
-        <label>Event date
-          <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} {...aria('date')} />
-          {error('date')}
-        </label>
-        <label>Your name
-          <input value={fields.name} onChange={set('name')} autoComplete="name" maxLength={80} {...aria('name')} />
-          {error('name')}
-        </label>
-        <label>Email
-          <input type="email" value={fields.email} onChange={set('email')} autoComplete="email" maxLength={120} {...aria('email')} />
-          {error('email')}
-        </label>
-        <label>Package
-          <select value={fields.packageId} onChange={set('packageId')} {...aria('packageId')}>
-            <option value="">Choose one</option>
-            {PACKAGES.map((p) => <option key={p.id} value={p.id}>{p.name}: {p.detail}</option>)}
-          </select>
-          {error('packageId')}
-        </label>
-        <label>Notes (optional)
-          <textarea value={fields.notes} onChange={set('notes')} maxLength={500} rows={3} {...aria('notes')} />
-          {error('notes')}
-        </label>
-        <button type="submit" className="primary">Send request</button>
-        <p role="status">{message}</p>
-      </form>
+    <section className="card" aria-labelledby="step-title">
+      <ol className="steps">
+        {STEPS.map((s, i) => <li key={s} aria-current={i === step ? 'step' : undefined} className={i < step ? 'complete' : ''}>{s}</li>)}
+      </ol>
+
+      {step === 0 && (
+        <>
+          <h2 id="step-title" ref={heading} tabIndex={-1}>When is your event?</h2>
+          <Calendar
+            selected={date}
+            onSelect={onDateChange}
+            legend="Outlined days are open. Struck-through days are taken."
+            day={(iso) => {
+              const status = statusOf(iso, todayISO(), unavailable);
+              return { className: status, disabled: status !== 'available', label: status === 'available' ? 'open' : 'not available' };
+            }}
+          />
+          {errors.date && <p className="error" role="alert">{errors.date}</p>}
+          <div className="actions">
+            <p role="status">{dateOk ? prettyDate(date) : 'No date chosen yet'}</p>
+            <button type="button" className="primary" disabled={!dateOk} onClick={() => go(1)}>Next: package</button>
+          </div>
+        </>
+      )}
+
+      {step === 1 && (
+        <>
+          <h2 id="step-title" ref={heading} tabIndex={-1}>Choose a package</h2>
+          <fieldset>
+            <legend className="sr-only">Package</legend>
+            {PACKAGES.map((p) => (
+              <label key={p.id} className="option">
+                <input type="radio" name="package" value={p.id} checked={packageId === p.id} onChange={() => setPackageId(p.id)} />
+                <span><strong>{p.name}</strong><br />{p.detail}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="actions">
+            <button type="button" onClick={() => go(0)}>Back</button>
+            <button type="button" className="primary" disabled={!chosen} onClick={() => go(2)}>Next: your details</button>
+          </div>
+        </>
+      )}
+
+      {step === 2 && (
+        <form onSubmit={submit} noValidate>
+          <h2 id="step-title" ref={heading} tabIndex={-1}>Your details</h2>
+          <p className="summary">{date && prettyDate(date)} · {chosen?.name}</p>
+          <label>Your name
+            <input value={fields.name} onChange={set('name')} autoComplete="name" maxLength={80} {...aria('name')} />
+            {error('name')}
+          </label>
+          <label>Email
+            <input type="email" value={fields.email} onChange={set('email')} autoComplete="email" maxLength={120} {...aria('email')} />
+            {error('email')}
+          </label>
+          <label>Notes (optional)
+            <textarea value={fields.notes} onChange={set('notes')} maxLength={500} rows={3} {...aria('notes')} />
+            <span className="hint">{fields.notes.length}/500</span>
+            {error('notes')}
+          </label>
+          <div className="actions">
+            <button type="button" onClick={() => go(1)}>Back</button>
+            <button type="submit" className="primary">Send request</button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

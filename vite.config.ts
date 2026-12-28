@@ -12,7 +12,7 @@ function devApi(): Plugin {
           let size = 0;
           for await (const chunk of req) {
             size += chunk.length;
-            if (size > 20_000) {
+            if (size > 30_000) {
               res.statusCode = 413;
               return res.end();
             }

@@ -2,10 +2,16 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Message = { role: 'user' | 'bot'; text: string; date?: string };
 
-const HELLO: Message = { role: 'bot', text: 'Hi! Which date do you have in mind for your event?' };
+interface Props {
+  title: string;
+  hello: string;
+  suggestions: string[];
+  context: Record<string, unknown>;
+  onPickDate?: (iso: string) => void;
+}
 
-export default function ChatBot({ onPickDate }: { onPickDate: (iso: string) => void }) {
-  const [messages, setMessages] = useState<Message[]>([HELLO]);
+export default function ChatBot({ title, hello, suggestions, context, onPickDate }: Props) {
+  const [messages, setMessages] = useState<Message[]>([{ role: 'bot', text: hello }]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const log = useRef<HTMLDivElement>(null);
@@ -14,9 +20,8 @@ export default function ChatBot({ onPickDate }: { onPickDate: (iso: string) => v
     log.current?.scrollTo(0, log.current.scrollHeight);
   }, [messages, busy]);
 
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    const text = input.trim();
+  async function send(value: string) {
+    const text = value.trim();
     if (!text || busy) return;
     const next: Message[] = [...messages, { role: 'user', text }];
     setMessages(next);
@@ -27,7 +32,7 @@ export default function ChatBot({ onPickDate }: { onPickDate: (iso: string) => v
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next.slice(-8).map((m) => ({ role: m.role, text: m.text.slice(0, 1000) })) }),
+        body: JSON.stringify({ ...context, messages: next.slice(-8).map((m) => ({ role: m.role, text: m.text.slice(0, 1000) })) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
@@ -40,24 +45,25 @@ export default function ChatBot({ onPickDate }: { onPickDate: (iso: string) => v
   }
 
   return (
-    <section className="card chat" aria-labelledby="chat-title">
-      <h2 id="chat-title">Booking assistant</h2>
+    <div className="chat">
+      <h2>{title}</h2>
       <div className="log" ref={log} role="log" aria-live="polite">
         {messages.map((m, i) => (
           <div key={i} className={`bubble ${m.role}`}>
             {m.text}
-            {m.date && (
-              <button type="button" onClick={() => onPickDate(m.date!)}>Use {m.date}</button>
-            )}
+            {m.date && onPickDate && <button type="button" onClick={() => onPickDate(m.date!)}>Use {m.date}</button>}
           </div>
         ))}
         {busy && <div className="bubble bot">Checking…</div>}
       </div>
-      <form onSubmit={send} className="chat-input">
-        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} aria-label="Message the assistant" placeholder="Is 14 Feb free?" />
+      <div className="chips">
+        {suggestions.map((s) => <button key={s} type="button" disabled={busy} onClick={() => send(s)}>{s}</button>)}
+      </div>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); send(input); }} className="chat-input">
+        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} aria-label="Message the assistant" placeholder="Type a question" />
         <button type="submit" className="primary" disabled={busy || !input.trim()}>Send</button>
       </form>
-      <p className="legend">AI answers can be wrong. Please don't type personal details here.</p>
-    </section>
+      <p className="hint">AI answers can be wrong. Please don't type personal details here.</p>
+    </div>
   );
 }

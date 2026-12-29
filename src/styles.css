@@ -136,3 +136,23 @@ label .hint { display: block; margin-top: .25rem; }
 .landing .meet { display: flex; gap: 1.25rem; align-items: center; margin-top: 2.5rem; padding: 1.5rem; background: var(--soft); }
 .amir { flex: none; }
 .fab { position: fixed; right: 1rem; bottom: 1rem; width: 68px; height: 68px; padding: 0; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 8px 24px #10182833; }
+
+/* Accounts and dashboards */
+a.logo { text-decoration: none; color: var(--ink); }
+.topbar .row a { font-weight: 600; font-size: .9rem; }
+h1.small { font-size: 1.6rem; margin: 0; }
+.page { max-width: 720px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-top: 1.5rem; padding-bottom: 6rem; }
+.wide-page { max-width: 1000px; }
+.gate { padding-top: 2rem; }
+.full { width: 100%; }
+.head, .share, .rows li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.share p, .head p, .rows p { margin: 0; overflow-wrap: anywhere; }
+.share > div:first-child { min-width: 0; }
+.rows { list-style: none; padding: 0; margin: 0; }
+.rows li { padding: .85rem 0; border-top: 1px solid var(--line); }
+.tabs { justify-self: start; flex-wrap: wrap; }
+.tabs button { border: 0; background: transparent; min-height: 40px; }
+.tabs [aria-pressed='true'] { background: #fff; box-shadow: 0 1px 3px #1018281f; }
+.badge.approved { background: var(--ok-soft); color: var(--ok); }
+.badge.suspended { background: #fef3f2; color: var(--bad); }
+input[type='search'] { margin-bottom: 0; }

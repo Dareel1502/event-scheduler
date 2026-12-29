@@ -111,7 +111,7 @@ export default function HostGate({ children }: { children: ReactNode }) {
         {stage === 'error' && (<><p role="alert">Could not reach the database.</p><button type="button" onClick={check}>Try again</button></>)}
         {stage === 'signed_out' && (
           <form onSubmit={(e) => run(e, login)}>
-            <h2>Host sign in</h2>
+            <h2>Admin sign in</h2>
             <label>Email<input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
             <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
             <button type="submit" className="primary" disabled={busy}>Sign in</button>
@@ -128,7 +128,7 @@ export default function HostGate({ children }: { children: ReactNode }) {
             </div>
           </form>
         )}
-        {stage === 'not_host' && (<><p>This account is not a host account.</p><button type="button" onClick={signOut}>Sign out</button></>)}
+        {stage === 'not_host' && (<><p>This account is not the admin.</p><button type="button" onClick={signOut}>Sign out</button></>)}
         <p role="alert" className="error">{message}</p>
       </section>
     </main>

@@ -1,23 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, isRealDate, statusOf, todayISO, validateBooking } from '../shared/schedule';
+import { addDays, isRealDate, statusOf, todayISO } from '../shared/schedule';
 import { fallbackReply, handleChat, redact } from '../server/chat';
 
 const today = '2026-12-28';
-const good = { name: 'Ana', email: 'ana@example.com', date: '2026-12-29', packageId: 'basic', notes: '' };
-
 test('dates', () => {
   assert.equal(todayISO(new Date('2026-12-27T17:00:00Z')), '2026-12-28');
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
   assert.equal(isRealDate('2027-02-30'), false);
   assert.equal(statusOf('2026-12-27', today), 'past');
   assert.equal(statusOf(addDays(today, 5), today, [addDays(today, 5)]), 'taken');
-});
-
-test('booking validation', () => {
-  assert.deepEqual(validateBooking(good, today), {});
-  const bad = validateBooking({ name: ' ', email: 'x', date: addDays(today, 5), packageId: 'no', notes: 'a'.repeat(501) }, today, [addDays(today, 5)]);
-  assert.equal(Object.keys(bad).length, 5);
 });
 
 test('chat guards', async () => {
@@ -38,14 +30,15 @@ test('redaction and fallback', () => {
   assert.equal(fallbackReply(addDays(today, 5), today, [addDays(today, 5)]).date, '');
 });
 
-test('host assistant is refused without an unlocked host', async () => {
+test('organizer assistant is refused without the right login', async () => {
   const real = globalThis.fetch;
   process.env.VITE_SUPABASE_URL = 'https://db.test';
-  globalThis.fetch = async () => Response.json('locked');
-  const body = JSON.stringify({ mode: 'admin', messages: [{ role: 'user', text: 'hi' }] });
+  globalThis.fetch = async (url) =>
+    String(url).includes('/auth/') ? Response.json({ id: 'u1' }) : Response.json([{ slug: 'someone-else' }]);
+  const body = JSON.stringify({ mode: 'organizer', organizer: 'host-test', messages: [{ role: 'user', text: 'hi' }] });
   try {
     assert.equal((await handleChat('POST', body, 'f')).status, 401);
-    assert.equal((await handleChat('POST', body, 'g', 'Bearer stolen')).status, 401);
+    assert.equal((await handleChat('POST', body, 'g', 'Bearer other')).status, 401);
   } finally {
     globalThis.fetch = real;
     delete process.env.VITE_SUPABASE_URL;
@@ -57,5 +50,5 @@ test('landing guide answers without the database or a key', async () => {
   const body = JSON.stringify({ mode: 'guide', messages: [{ role: 'user', text: 'hi' }] });
   const result = await handleChat('POST', body, 'h');
   assert.equal(result.status, 200);
-  assert.match(String(result.body.reply), /Book a date/);
+  assert.match(String(result.body.reply), /Find an organizer/);
 });

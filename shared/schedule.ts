@@ -39,27 +39,16 @@ export function statusOf(iso: string, today = todayISO(), unavailable: string[] 
   return unavailable.includes(iso) ? 'taken' : 'available';
 }
 
-export interface BookingRequest {
+export type RequestStatus = 'pending' | 'confirmed' | 'declined';
+
+export interface Booking {
+  id: string;
   name: string;
   email: string;
   date: string;
   packageId: string;
   notes: string;
+  status: RequestStatus;
 }
 
-export type RequestStatus = 'pending' | 'confirmed' | 'declined';
-export type Booking = BookingRequest & { id: string; status: RequestStatus };
-export type BookingErrors = Partial<Record<keyof BookingRequest, string>>;
-
-export function validateBooking(b: BookingRequest, today = todayISO(), unavailable: string[] = []): BookingErrors {
-  const errors: BookingErrors = {};
-  const name = b.name.trim();
-  if (name.length < 2 || name.length > 80) errors.name = 'Enter your name (2 to 80 characters).';
-  if (b.email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email.trim()))
-    errors.email = 'Enter a valid email address.';
-  if (!isRealDate(b.date)) errors.date = 'Pick a date.';
-  else if (statusOf(b.date, today, unavailable) !== 'available') errors.date = 'That date is not available.';
-  if (!PACKAGES.some((p) => p.id === b.packageId)) errors.packageId = 'Choose a package.';
-  if (b.notes.length > 500) errors.notes = 'Keep notes under 500 characters.';
-  return errors;
-}
+export const packageName = (id: string) => PACKAGES.find((p) => p.id === id)?.name ?? id;

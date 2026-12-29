@@ -6,14 +6,14 @@ Design: white, ink text, cobalt #3448e0 accent; Plus Jakarta Sans.
 Assumptions: one event per day, Asia/Singapore, requests need host approval, placeholder name/packages.
 
 ## Tasks
-- [x] Booking flow, dashboard, AI assistants, Slotrr design
-- [x] Supabase tables, access rules, host password + PIN (rules tested in SQL)
-- [ ] Create host account and PIN, then deploy on Vercel  <- resume here
-- [ ] Email notifications
+- [x] Landing pages, Amir
+- [x] Client and organizer accounts, per-organizer calendars and links, dashboards, admin approval page
+- [ ] User: Supabase sign-up settings, admin email, try the preview, merge redesign into main  <- resume here
+- [ ] Reminders, per-organizer packages, password reset, remove old single-host tables (bookings, blocked_dates)
 
 ## Open bugs
-- None known. Not tested: real Gemini replies from this workspace, live Vercel site, real browser sign-in against Supabase.
+- None known. Not tested against the live database from a browser; not tested: real Gemini replies.
 
 ## Notes for the next session
+- Emails are unverified (Confirm email off) and there is no password reset yet.
 - Vercel Hobby is non-commercial only.
-- Booking spam limits: 3 pending per email, 30 requests per hour overall.

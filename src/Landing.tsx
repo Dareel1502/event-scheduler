@@ -9,24 +9,26 @@ const CONTENT = {
   client: {
     title: 'Book your event host without the back and forth.',
     lead: 'See which dates are open, choose a package and send your request in three short steps.',
-    action: { href: '#book', label: 'Book a date' },
+    action: { href: '#find', label: 'Find an organizer' },
+    signup: '#client-signup',
     why: [
       ['Real open dates', 'The calendar shows what is free before you ask.'],
       ['Three short steps', 'Date, package, your details. That is all.'],
       ['Ask Amir', 'Our AI assistant answers questions about dates and booking.'],
     ],
-    steps: ['Pick an open date', 'Choose a package', 'Wait for the host to confirm'],
+    steps: ['Choose your organizer', 'Pick an open date', 'Wait for confirmation'],
   },
   organizer: {
     title: 'Run your event calendar in one clean place.',
     lead: 'Decide which dates clients can see, approve requests and ask AI about your schedule.',
-    action: { href: '#admin', label: 'Organizer login' },
+    action: { href: '#organizer-signup', label: 'Create organizer account' },
+    signup: '#organizer-login',
     why: [
       ['You control the calendar', 'Block days off. Confirmed dates close by themselves.'],
       ['Every request in one list', 'Approve or decline, then copy a ready reply.'],
-      ['Reminders (coming soon)', 'Notice of upcoming events ahead of time.'],
+      ['Your own booking link', 'Share one link and clients see your calendar.'],
     ],
-    steps: ['Set your availability', 'Receive requests', 'Approve and prepare'],
+    steps: ['Sign up and get approved', 'Set your availability', 'Share your link'],
   },
 } as const;
 
@@ -50,7 +52,7 @@ export default function Landing({ side }: { side: Side }) {
             <p className="lead">{c.lead}</p>
             <div className="row">
               <a className="cta" href={c.action.href}>{c.action.label}</a>
-              <button type="button" onClick={() => setChat(true)}>Ask Amir</button>
+              <a href={c.signup}>{side === 'client' ? 'Create an account' : 'Log in'}</a>
             </div>
           </div>
           <div className="preview card">
@@ -85,7 +87,7 @@ export default function Landing({ side }: { side: Side }) {
           <Amir size={96} />
           <div>
             <h2>Meet Amir</h2>
-            <p className="meta">Your guide to Slotrr, powered by AI. Amir can make mistakes, so the host always confirms bookings.</p>
+            <p className="meta">Your guide to Slotrr, powered by AI. Amir can make mistakes, so the organizer always confirms bookings.</p>
           </div>
         </section>
       </main>
@@ -95,7 +97,7 @@ export default function Landing({ side }: { side: Side }) {
         <ChatBot
           title="Amir"
           hello="Hi, I'm Amir. Ask me how Slotrr works."
-          suggestions={['How do I book?', 'What can organizers do?']}
+          suggestions={['How do I book?', 'How do I become an organizer?']}
           context={{ mode: 'guide' }}
         />
       </aside>

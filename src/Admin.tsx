@@ -1,137 +1,66 @@
-import { useState } from 'react';
-import { PACKAGES, prettyDate, statusOf, todayISO, type Booking, type RequestStatus } from '../shared/schedule';
-import Calendar from './Calendar';
-import ChatBot from './ChatBot';
-import { useAdminData } from './store';
+import { useCallback, useEffect, useState } from 'react';
+import { supabase } from './supabase';
 
-const FILTERS: RequestStatus[] = ['pending', 'confirmed', 'declined'];
-const packageName = (id: string) => PACKAGES.find((p) => p.id === id)?.name ?? id;
-
-function replyText(b: Booking) {
-  return b.status === 'confirmed'
-    ? `Hi ${b.name}, your ${packageName(b.packageId)} booking on ${prettyDate(b.date)} is confirmed. Thank you!`
-    : `Hi ${b.name}, sorry, I can't take your booking on ${prettyDate(b.date)}. Would another date work for you?`;
+interface Row {
+  user_id: string;
+  business_name: string;
+  slug: string;
+  status: 'pending' | 'approved' | 'suspended';
+  contact_name: string;
+  email: string;
 }
 
+/** Platform admin: organizers only. Clients and bookings are never loaded here. */
 export default function Admin() {
-  const { data, loading, problem, refresh, setStatus, toggleBlocked } = useAdminData();
-  const today = todayISO();
-  const [filter, setFilter] = useState<RequestStatus>('pending');
-  const [date, setDate] = useState('');
-  const [message, setMessage] = useState('');
+  const [rows, setRows] = useState<Row[]>([]);
+  const [message, setMessage] = useState('Loading…');
 
-  const unavailable = [...data.blocked, ...data.bookings.filter((b) => b.status === 'confirmed').map((b) => b.date)];
-  const upcoming = data.bookings.filter((b) => b.date >= today);
-  const of = (s: RequestStatus) => upcoming.filter((b) => b.status === s).sort((a, b) => a.date.localeCompare(b.date));
-  const onDate = data.bookings.filter((b) => b.date === date && b.status !== 'declined');
-  const booked = onDate.some((b) => b.status === 'confirmed');
+  const load = useCallback(async () => {
+    const { data, error } = await supabase!.rpc('admin_organizers');
+    if (error) return setMessage('Could not load organizers.');
+    setRows(data as Row[]);
+    setMessage('');
+  }, []);
 
-  async function act(b: Booking, status: RequestStatus) {
-    if (status === 'declined' && b.status === 'confirmed' && !window.confirm(`Cancel the booking on ${prettyDate(b.date)}?`)) return;
-    setMessage((await setStatus(b.id, status)) || `${b.name}: ${status}. The client is not notified automatically.`);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function change(row: Row, status: Row['status']) {
+    if (status === 'suspended' && !window.confirm(`Suspend ${row.business_name}? Clients will no longer see it.`)) return;
+    const { data } = await supabase!.rpc('admin_set_organizer', { org: row.user_id, new_status: status });
+    await load();
+    if (!data) setMessage('Not saved. Your session may have locked.');
   }
 
-  async function copy(b: Booking) {
-    try {
-      await navigator.clipboard.writeText(replyText(b));
-      setMessage('Reply copied. Paste it into your email or chat.');
-    } catch {
-      setMessage(replyText(b));
-    }
-  }
+  const count = (s: Row['status']) => rows.filter((r) => r.status === s).length;
 
   return (
-    <main className="admin">
-      <div className="wide row">
-        <button type="button" onClick={refresh}>Refresh</button>
-        {loading && <span role="status">Loading…</span>}
-        {problem && <span role="alert" className="error">{problem}</span>}
-      </div>
-
-      <dl className="stats wide">
-        <div><dt>Waiting for you</dt><dd>{of('pending').length}</dd></div>
-        <div><dt>Upcoming bookings</dt><dd>{of('confirmed').length}</dd></div>
-        <div><dt>Blocked days</dt><dd>{data.blocked.filter((d) => d >= today).length}</dd></div>
+    <main className="page wide-page">
+      <dl className="stats">
+        <div><dt>Waiting for approval</dt><dd>{count('pending')}</dd></div>
+        <div><dt>Active organizers</dt><dd>{count('approved')}</dd></div>
+        <div><dt>Suspended</dt><dd>{count('suspended')}</dd></div>
       </dl>
-
-      <div className="column">
       <section className="card">
-        <h2>Requests</h2>
-        <div className="chips">
-          {FILTERS.map((f) => (
-            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f} ({of(f).length})</button>
-          ))}
-        </div>
+        <div className="head"><h2>Organizers</h2><button type="button" onClick={load}>Refresh</button></div>
         <p role="status" className="hint">{message}</p>
-        {of(filter).length === 0 && <p className="empty">No {filter} requests.</p>}
-        <ul className="list">
-          {of(filter).map((b) => (
-            <li key={b.id}>
-              <span className="avatar" aria-hidden="true">{b.name.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? '?'}</span>
+        {!message && rows.length === 0 && <p className="empty">No organizers have signed up yet.</p>}
+        <ul className="rows">
+          {rows.map((r) => (
+            <li key={r.user_id}>
               <div>
-              <div className="who">
-                <strong>{b.name}</strong>
-                <span className={`badge ${b.status}`}>{b.status}</span>
+                <strong>{r.business_name}</strong>
+                <p className="meta">{r.contact_name} · {r.email}</p>
               </div>
-              <p className="meta">{prettyDate(b.date)} · {packageName(b.packageId)}</p>
-              <a href={`mailto:${b.email}`}>{b.email}</a>
-              {b.notes && <q>{b.notes}</q>}
               <div className="row">
-                {b.status === 'pending' && (
-                  <>
-                    <button type="button" className="primary" disabled={unavailable.includes(b.date)} onClick={() => act(b, 'confirmed')}>Approve</button>
-                    <button type="button" onClick={() => act(b, 'declined')}>Decline</button>
-                    {unavailable.includes(b.date) && <span className="error">Date already taken</span>}
-                  </>
-                )}
-                {b.status === 'confirmed' && <button type="button" onClick={() => act(b, 'declined')}>Cancel booking</button>}
-                {b.status !== 'pending' && <button type="button" onClick={() => copy(b)}>Copy reply</button>}
-              </div>
+                <span className={`badge ${r.status}`}>{r.status}</span>
+                {r.status !== 'approved' && <button type="button" className="primary" onClick={() => change(r, 'approved')}>Approve</button>}
+                {r.status !== 'suspended' && <button type="button" onClick={() => change(r, 'suspended')}>Suspend</button>}
               </div>
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="card">
-        <ChatBot
-          host
-          title="Host assistant"
-          hello="Ask me about your schedule. I see dates, packages and statuses, not client names."
-          suggestions={['What is waiting for me?', 'Which weekends are free?']}
-          context={{
-            mode: 'admin',
-            unavailable,
-            // Names, emails and notes are deliberately left out.
-            schedule: upcoming.slice(0, 200).map(({ date, packageId, status }) => ({ date, packageId, status })),
-          }}
-        />
-      </section>
-      </div>
-
-      <section className="card">
-        <h2>Calendar</h2>
-        <Calendar
-          selected={date}
-          onSelect={setDate}
-          legend="Blue: booked. Orange dot: request waiting. Struck through: blocked."
-          day={(iso) => {
-            const isBooked = data.bookings.some((b) => b.date === iso && b.status === 'confirmed');
-            const waiting = data.bookings.some((b) => b.date === iso && b.status === 'pending');
-            const blocked = data.blocked.includes(iso);
-            const className = [statusOf(iso, today) === 'past' ? 'past' : 'available', isBooked && 'booked', blocked && 'taken', waiting && 'waiting'].filter(Boolean).join(' ');
-            return { className, disabled: iso < today, label: isBooked ? 'booked' : blocked ? 'blocked' : waiting ? 'request waiting' : 'open' };
-          }}
-        />
-        {date && (
-          <div>
-            <h3>{prettyDate(date)}</h3>
-            {onDate.map((b) => <p key={b.id}>{b.name} · {packageName(b.packageId)} · {b.status}</p>)}
-            {booked
-              ? <p>Booked. Cancel the booking to free this day.</p>
-              : <button type="button" onClick={async () => setMessage(await toggleBlocked(date))}>{data.blocked.includes(date) ? 'Unblock this day' : 'Block this day'}</button>}
-          </div>
-        )}
       </section>
     </main>
   );

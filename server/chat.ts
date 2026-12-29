@@ -17,12 +17,12 @@ function rateLimited(ip: string, now = Date.now()): boolean {
 }
 
 type Slot = { date: string; packageId: string; status: string };
-type Input = { turns: Turn[]; admin: boolean; guide: boolean; unavailable: string[]; schedule: Slot[] };
+type Input = { turns: Turn[]; admin: boolean; guide: boolean; organizer: string; unavailable: string[]; schedule: Slot[] };
 
 // The browser supplies demo availability, so every value is checked before use.
 function parseInput(raw: string): Input | null {
   try {
-    const { messages, mode, unavailable, schedule } = JSON.parse(raw);
+    const { messages, mode, organizer, unavailable, schedule } = JSON.parse(raw);
     if (!Array.isArray(messages) || messages.length === 0) return null;
     const turns = messages.slice(-8);
     const ok = turns.every(
@@ -34,7 +34,8 @@ function parseInput(raw: string): Input | null {
     const validDate = (d: unknown): d is string => typeof d === 'string' && isRealDate(d);
     return {
       turns,
-      admin: mode === 'admin',
+      admin: mode === 'organizer',
+      organizer: typeof organizer === 'string' && /^[a-z0-9-]{1,60}$/.test(organizer) ? organizer : '',
       guide: mode === 'guide',
       unavailable: Array.isArray(unavailable) ? unavailable.filter(validDate).slice(0, 400) : [],
       schedule: Array.isArray(schedule)
@@ -58,10 +59,10 @@ export function redact(text: string): string {
 
 const GUIDE = [
   'You are Amir, the friendly puffer fish assistant of Slotrr, an event scheduling website.',
-  'Today clients can: see open dates, choose a package, send a booking request, and ask you about dates.',
-  'Today the organizer can: log in with password and PIN, block dates, approve or decline requests, and copy a reply.',
-  'Coming soon, not available yet: organizer sign-up, choosing an organizer, client accounts, reminders.',
-  'On this page you cannot see calendars. For dates, send the client to "Book a date".',
+  'Clients can create an account, find an organizer or open their link, see open dates, send a booking request and see its status under My bookings.',
+  'Organizers can sign up, wait for admin approval, block dates, approve or decline requests and share their booking link.',
+  'Not available yet: email reminders, online payment.',
+  'On this page you cannot see calendars. For dates, send the client to "Find an organizer".',
   'Do not invent features, prices or policies. Do not ask for personal details. Reply briefly, in plain text, in the user\'s language.',
   'Answer as JSON: {"reply": string, "date": ""}.',
 ].join('\n');
@@ -76,14 +77,14 @@ function systemPrompt(input: Input, today: string): string {
   ];
   const role = input.admin
     ? [
-        `You help the host of ${BUSINESS.name} review their schedule. Client names are hidden from you.`,
+        'You help an event organizer review their schedule. Client names are hidden from you.',
         `Upcoming requests: ${JSON.stringify(input.schedule)}.`,
         'You cannot change anything; tell the host to use the dashboard buttons.',
       ]
     : [
-        `You are the booking assistant for ${BUSINESS.name}, an event host.`,
-        'Guide the client through the 3 steps on this page: date, package, details.',
-        'A request is not a confirmed booking; the host must approve it.',
+        `You are Amir, the Slotrr booking assistant for the organizer "${input.organizer}".`,
+        'Guide the client through the 3 steps on this page: date, package, send. They must log in to send.',
+        'A request is not a confirmed booking; the organizer must approve it.',
         'Do not ask for names, emails or phone numbers.',
       ];
   return [
@@ -142,16 +143,28 @@ async function askGemini(input: Input, key: string, today: string) {
 }
 
 /** Calls a database function with the public key, plus the host's token if given. */
-async function rpc(name: string, authorization?: string): Promise<unknown> {
+async function rpc(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
   const response = await fetch(`${process.env.VITE_SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: key, ...(authorization && { Authorization: authorization }) },
-    body: '{}',
+    headers: { 'Content-Type': 'application/json', apikey: key },
+    body: JSON.stringify(args),
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`Database returned ${response.status}`);
   return response.json();
+}
+
+/** True only for a signed-in, approved organizer with this slug. */
+async function ownsSlug(slug: string, authorization?: string): Promise<boolean> {
+  if (!authorization) return false;
+  const base = process.env.VITE_SUPABASE_URL;
+  const headers = { apikey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '', Authorization: authorization };
+  const user = await fetch(`${base}/auth/v1/user`, { headers, signal: AbortSignal.timeout(10_000) });
+  if (!user.ok) return false;
+  const { id } = await user.json();
+  const rows = await fetch(`${base}/rest/v1/organizers?select=slug&status=eq.approved&user_id=eq.${encodeURIComponent(id)}`, { headers, signal: AbortSignal.timeout(10_000) });
+  return rows.ok && (await rows.json())[0]?.slug === slug;
 }
 
 export async function handleChat(method: string, raw: string, ip: string, authorization?: string): Promise<ChatResult> {
@@ -162,11 +175,11 @@ export async function handleChat(method: string, raw: string, ip: string, author
 
   if (process.env.VITE_SUPABASE_URL && !input.guide) {
     try {
-      // The host assistant needs a signed-in, PIN-unlocked host.
-      if (input.admin && (!authorization || (await rpc('pin_status', authorization)) !== 'unlocked'))
-        return { status: 401, body: { error: 'Unlock the dashboard to use the host assistant.' } };
+      if (!input.organizer) return { status: 400, body: { error: 'Choose an organizer first.' } };
+      if (input.admin && !(await ownsSlug(input.organizer, authorization)))
+        return { status: 401, body: { error: 'Log in as this organizer to use the assistant.' } };
       // Never trust availability sent by the browser.
-      input.unavailable = (await rpc('unavailable_dates')) as string[];
+      input.unavailable = (await rpc('org_unavailable', { org_slug: input.organizer })) as string[];
     } catch (error) {
       console.error('Database check failed:', (error as Error).message);
       return { status: 503, body: { error: 'I cannot check availability right now. Please try again.' } };
@@ -183,7 +196,7 @@ export async function handleChat(method: string, raw: string, ip: string, author
     }
   }
   if (input.guide) {
-    const reply = 'My AI is offline right now. To check dates, choose "Book a date" on the client page.';
+    const reply = 'My AI is offline right now. To check dates, choose "Find an organizer" on the client page.';
     return { status: 200, body: { reply, date: '', ai: false } };
   }
   if (input.admin) {

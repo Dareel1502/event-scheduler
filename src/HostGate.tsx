@@ -13,6 +13,7 @@ export default function HostGate({ children }: { children: ReactNode }) {
   const [again, setAgain] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const check = useCallback(async () => {
     if (!supabase) return setStage('error');
@@ -73,6 +74,17 @@ export default function HostGate({ children }: { children: ReactNode }) {
     return error ? 'Wrong email or password, or too many tries.' : '';
   };
 
+  // Creating an account gives no admin rights. Those are granted in the database only.
+  const create = async () => {
+    const { error } = await supabase!.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { role: 'client', full_name: 'Admin' } },
+    });
+    setPassword('');
+    return error ? error.message : '';
+  };
+
   const submitPin = async () => {
     if (stage === 'no_pin') {
       if (pin !== again) return 'The two PINs do not match.';
@@ -110,11 +122,16 @@ export default function HostGate({ children }: { children: ReactNode }) {
         {stage === 'loading' && <p>Loading…</p>}
         {stage === 'error' && (<><p role="alert">Could not reach the database.</p><button type="button" onClick={check}>Try again</button></>)}
         {stage === 'signed_out' && (
-          <form onSubmit={(e) => run(e, login)}>
-            <h2>Admin sign in</h2>
-            <label>Email<input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-            <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-            <button type="submit" className="primary" disabled={busy}>Sign in</button>
+          <form onSubmit={(e) => run(e, creating ? create : login)}>
+            <h2>{creating ? 'Create admin account' : 'Admin sign in'}</h2>
+            <label>Email<input type="email" autoComplete="username" required maxLength={120} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <label>Password<input type="password" autoComplete={creating ? 'new-password' : 'current-password'} required minLength={creating ? 8 : 1} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
+              {creating && <span className="hint">At least 8 characters.</span>}
+            </label>
+            <div className="row">
+              <button type="submit" className="primary" disabled={busy}>{creating ? 'Create account' : 'Sign in'}</button>
+              <button type="button" onClick={() => { setCreating(!creating); setMessage(''); }}>{creating ? 'I have an account' : 'Create an account'}</button>
+            </div>
           </form>
         )}
         {(stage === 'no_pin' || stage === 'locked') && (
@@ -128,7 +145,7 @@ export default function HostGate({ children }: { children: ReactNode }) {
             </div>
           </form>
         )}
-        {stage === 'not_host' && (<><p>This account is not the admin.</p><button type="button" onClick={signOut}>Sign out</button></>)}
+        {stage === 'not_host' && (<><p>You are signed in, but this account does not have admin access yet. Access is granted in the database.</p><button type="button" onClick={signOut}>Sign out</button></>)}
         <p role="alert" className="error">{message}</p>
       </section>
     </main>

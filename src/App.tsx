@@ -6,6 +6,7 @@ import Auth from './Auth';
 import ClientHome from './ClientHome';
 import HostGate from './HostGate';
 import Landing from './Landing';
+import Mascot from './Mascot';
 import OrganizerDashboard from './OrganizerDashboard';
 import OrganizerPage from './OrganizerPage';
 import { supabase } from './supabase';
@@ -58,11 +59,7 @@ export default function App() {
       <div className="topbar">
         <nav aria-label="Main">
           <a className="logo" href="#">
-            <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-              <rect width="32" height="32" rx="8" fill="#3448e0" />
-              <path fill="#fff" opacity=".5" d="M7 7h8v8H7zM17 7h8v8h-8zM7 17h8v8H7z" />
-              <path fill="#fff" d="M17 17h8v8h-8z" />
-            </svg>
+            <Mascot size={32} />
             {BUSINESS.name}
           </a>
           {route !== 'admin' && (

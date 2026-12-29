@@ -5,7 +5,7 @@ import ChatBot from './ChatBot';
 import { useDesk } from './store';
 
 const FILTERS: RequestStatus[] = ['pending', 'confirmed', 'declined'];
-const TABS = ['Requests', 'Calendar', 'Ask Amir'] as const;
+const TABS = ['Requests', 'Calendar', 'Ask Slotrr'] as const;
 
 function replyText(b: Booking) {
   return b.status === 'confirmed'
@@ -152,10 +152,10 @@ export default function OrganizerDashboard({ userId }: { userId: string }) {
       )}
 
       {/* Stays mounted so the conversation is kept when switching tabs. */}
-      <section className="card" hidden={tab !== 'Ask Amir'}>
+      <section className="card" hidden={tab !== 'Ask Slotrr'}>
         <ChatBot
           auth
-          title="Amir"
+          title="Ask Slotrr"
           hello="Ask me about your schedule. I see dates, packages and statuses, not client names."
           suggestions={['What is waiting for me?', 'Which weekends are free?']}
           context={{

@@ -2,11 +2,12 @@
 Goal: an event host shows availability; clients ask an AI bot and send booking requests; host manages them.
 Audience: clients on phones; one host/admin.
 Stack: React + TypeScript + Vite, Vercel function for Gemini, Supabase project slotrr (akjpiypsjukkppqgmiqx).
-Design: white, ink text, cobalt #3448e0 accent; Plus Jakarta Sans.
+Design: white, ink text, blue #1f5fbf accent; mascot: gray puffer fish (two colours only) (src/Mascot.tsx), bot is named Slotrr; Plus Jakarta Sans.
 Assumptions: one event per day, Asia/Singapore, requests need host approval, placeholder name/packages.
 
 ## Tasks
-- [x] Landing pages, Amir
+- [x] Landing pages, Slotrr assistant
+- [x] Landing redesign, new logo
 - [x] Client and organizer accounts, per-organizer calendars and links, dashboards, admin approval page
 - [ ] User: Supabase sign-up settings, admin email, try the preview, merge redesign into main  <- resume here
 - [ ] Reminders, per-organizer packages, password reset, remove old single-host tables (bookings, blocked_dates)

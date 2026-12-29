@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Account } from './account';
-import Amir from './Amir';
+import ChatIcon from './ChatIcon';
 import BookingForm from './BookingForm';
 import ChatBot from './ChatBot';
 import { useOrganizers } from './store';
@@ -25,17 +25,17 @@ export default function OrganizerPage({ slug, account }: { slug: string; account
     <main className="page wide-page">
       <h1 className="small">Book {organizer.name}</h1>
       <BookingForm organizer={organizer} account={account} date={date} onDateChange={setDate} />
-      <aside className="card drawer" hidden={!chat} aria-label="Amir" onKeyDown={(e) => e.key === 'Escape' && setChat(false)}>
-        <button type="button" className="close" onClick={() => setChat(false)} aria-label="Close Amir">×</button>
+      <aside className="card drawer" hidden={!chat} aria-label="Slotrr assistant" onKeyDown={(e) => e.key === 'Escape' && setChat(false)}>
+        <button type="button" className="close" onClick={() => setChat(false)} aria-label="Close chat">×</button>
         <ChatBot
-          title="Amir"
-          hello={`Hi, I'm Amir. Which date do you have in mind for ${organizer.name}?`}
+          title="Ask Slotrr"
+          hello={`Hi, I'm Slotrr. Which date do you have in mind for ${organizer.name}?`}
           suggestions={['Next free Saturday?', 'What packages are there?']}
           context={{ organizer: organizer.slug }}
           onPickDate={(iso) => { setDate(iso); setChat(false); }}
         />
       </aside>
-      {!chat && <button type="button" className="fab" onClick={() => setChat(true)} aria-label="Chat with Amir"><Amir size={56} /></button>}
+      {!chat && <button type="button" className="fab" onClick={() => setChat(true)} aria-label="Chat with Slotrr"><ChatIcon /></button>}
     </main>
   );
 }

@@ -110,16 +110,31 @@ export function fallbackReply(text: string, today = todayISO(), unavailable: str
   };
 }
 
+/** Tries the chosen model, then a second free one if it is slow or fails. */
 async function askGemini(input: Input, key: string, today: string) {
+  const first = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const models = [...new Set([first, 'gemini-3.1-flash-lite'])];
+  let failure: unknown;
+  for (const model of models) {
+    try {
+      return await askModel(model, input, key, today);
+    } catch (error) {
+      failure = error;
+      console.warn(`${model} did not answer: ${(error as Error).message}`);
+    }
+  }
+  throw failure;
+}
+
+async function askModel(model: string, input: Input, key: string, today: string) {
   // The greeting is ours, not the model's: start the history at the first user turn.
   const turns = input.turns.slice(input.turns.findIndex((t) => t.role === 'user'));
-  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(12_000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt(input, today) }] },
         contents: turns.map((t) => ({

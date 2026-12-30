@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ChatBot from './ChatBot';
 import ChatIcon from './ChatIcon';
+import Icon from './Icon';
 import Mascot from './Mascot';
 
 type Side = 'client' | 'organizer';
@@ -131,7 +132,7 @@ export default function Landing({ side }: { side: Side }) {
       </main>
 
       <aside className="card drawer" hidden={!chat} aria-label="Slotrr assistant" onKeyDown={(e) => e.key === 'Escape' && setChat(false)}>
-        <button type="button" className="close" onClick={() => setChat(false)} aria-label="Close chat">×</button>
+        <button type="button" className="close" onClick={() => setChat(false)} aria-label="Close chat"><Icon name="close" /></button>
         <ChatBot
           title="Ask Slotrr"
           hello="Hi, I'm Slotrr. Ask me how booking works."

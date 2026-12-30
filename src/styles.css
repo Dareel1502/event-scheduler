@@ -182,3 +182,39 @@ h1.small { font-size: 1.6rem; margin: 0; }
 .badge.suspended { background: #fef3f2; color: var(--bad); }
 input[type='search'] { margin-bottom: 0; }
 @media (max-width: 600px) { .fab { width: 52px; height: 52px; } }
+
+/* Motion and hover */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  a, button, input, textarea, summary, .card, .option, .how li, .rows li, .badge { transition: color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease, opacity .2s ease; }
+  .switch a { transition: color .35s ease; }
+  main:not(.fade), .gate .card, .drawer:not([hidden]) { animation: rise .35s ease both; }
+  .bubble, .done .check { animation: rise .25s ease both; }
+  .drawer:not([hidden]) { animation-duration: .25s; }
+  button:active:not(:disabled), .cta:active { transform: scale(.97); }
+  .fab:hover:not(:disabled) { transform: translateY(-3px) scale(1.04); }
+  details[open] > p { animation: rise .25s ease both; }
+}
+/* opacity and translate only, so fixed children keep their place */
+@keyframes rise { from { opacity: 0; translate: 0 10px; } }
+@media (hover: hover) {
+  .cta:hover, .primary:hover:not(:disabled) { box-shadow: 0 8px 18px #1f5fbf33; }
+  .cta:hover { transform: translateY(-1px); }
+  .landing .three .card:hover, .how li:hover { transform: translateY(-4px); box-shadow: 0 12px 26px #10182814; }
+  .landing .three .card:hover { border-color: var(--brand); }
+  .rows li:hover, .list li:hover { background: var(--soft); }
+  button:hover:not(:disabled):not(.primary):not(.fab) { border-color: #98a2b3; }
+  .tabs a:hover, .switch a:not([aria-current]):hover, .faq summary:hover, .topbar .row a:hover { color: var(--brand-dark); }
+  input:hover, textarea:hover { border-color: #667085; }
+  .logo:hover .mascot { transform: rotate(-6deg) scale(1.06); }
+  .band button:hover:not(:disabled), .band .cta:hover { border-color: #fff; }
+  .band .cta:hover { background: var(--brand-soft); }
+}
+.logo .mascot { transition: transform .2s ease; }
+input:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px #1f5fbf22; }
+.rows li, .list li { border-radius: 8px; padding-inline: .5rem; }
+.cal-head button, .drawer .close { display: grid; place-items: center; padding: 0; }
+.faq summary { display: flex; justify-content: space-between; align-items: center; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ''; width: 8px; height: 8px; flex: none; margin-right: .4rem; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .2s ease; }
+.faq details[open] summary::after { rotate: 225deg; }

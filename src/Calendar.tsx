@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MONTHS_AHEAD, todayISO } from '../shared/schedule';
+import Icon from './Icon';
 
 export interface Day {
   className: string;
@@ -36,9 +37,9 @@ export default function Calendar({ selected, onSelect, day, legend }: Props) {
   return (
     <div>
       <div className="cal-head">
-        <button type="button" onClick={() => setOffset(offset - 1)} disabled={offset === 0} aria-label="Previous month">‹</button>
+        <button type="button" onClick={() => setOffset(offset - 1)} disabled={offset === 0} aria-label="Previous month"><Icon name="left" /></button>
         <h3 aria-live="polite">{title}</h3>
-        <button type="button" onClick={() => setOffset(offset + 1)} disabled={offset === MONTHS_AHEAD} aria-label="Next month">›</button>
+        <button type="button" onClick={() => setOffset(offset + 1)} disabled={offset === MONTHS_AHEAD} aria-label="Next month"><Icon name="right" /></button>
       </div>
       <div className="grid">
         {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => <span key={d} className="dow" aria-hidden="true">{d}</span>)}

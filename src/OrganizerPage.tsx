@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Account } from './account';
 import ChatIcon from './ChatIcon';
+import Icon from './Icon';
 import BookingForm from './BookingForm';
 import ChatBot from './ChatBot';
 import { useOrganizers } from './store';
@@ -26,7 +27,7 @@ export default function OrganizerPage({ slug, account }: { slug: string; account
       <h1 className="small">Book {organizer.name}</h1>
       <BookingForm organizer={organizer} account={account} date={date} onDateChange={setDate} />
       <aside className="card drawer" hidden={!chat} aria-label="Slotrr assistant" onKeyDown={(e) => e.key === 'Escape' && setChat(false)}>
-        <button type="button" className="close" onClick={() => setChat(false)} aria-label="Close chat">×</button>
+        <button type="button" className="close" onClick={() => setChat(false)} aria-label="Close chat"><Icon name="close" /></button>
         <ChatBot
           title="Ask Slotrr"
           hello={`Hi, I'm Slotrr. Which date do you have in mind for ${organizer.name}?`}

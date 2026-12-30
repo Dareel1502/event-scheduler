@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PACKAGES, packageName, prettyDate, statusOf, todayISO } from '../shared/schedule';
 import type { Account } from './account';
 import Calendar from './Calendar';
+import Icon from './Icon';
 import { sendRequest, useAvailability, type Organizer } from './store';
 
 const STEPS = ['Date', 'Package', 'Send'];
@@ -75,7 +76,7 @@ export default function BookingForm({ organizer, account, date, onDateChange }: 
   if (sent)
     return (
       <section className="card done">
-        <div className="check" aria-hidden="true">✓</div>
+        <div className="check" aria-hidden="true"><Icon name="check" size={28} /></div>
         <h2 ref={heading} tabIndex={-1}>Request sent</h2>
         <p><strong>{prettyDate(date)}</strong><br />{packageName(packageId)} with {organizer.name}</p>
         <p className="notice">The date is not confirmed until the organizer approves it.</p>

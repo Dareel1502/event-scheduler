@@ -8,6 +8,7 @@ Assumptions: one event per day, Asia/Singapore, requests need host approval, pla
 ## Tasks
 - [x] Landing pages, Slotrr assistant
 - [x] Landing redesign, new logo
+- [x] Final polish: hover, transitions, SVG icons
 - [x] Client and organizer accounts, per-organizer calendars and links, dashboards, admin approval page
 - [ ] User: Supabase sign-up settings, admin email, try the preview, merge redesign into main  <- resume here
 - [ ] Reminders, per-organizer packages, password reset, remove old single-host tables (bookings, blocked_dates)
